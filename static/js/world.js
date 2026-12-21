@@ -178,9 +178,10 @@ export function buildWorld(scene, map) {
       group.add(p);
     }
 
-    // --- tavan lambaları
-    const lampOn = new THREE.MeshStandardMaterial({ color: 0xdfe8ff, emissive: th.lamp, emissiveIntensity: 1.1 });
-    const lampOff = new THREE.MeshStandardMaterial({ color: 0x222428 });
+    // --- tavan lambaları: bir kısmı çalışır, bir kısmı titrer (bozuk), bir kısmı tamamen ölü
+    const houseMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.8, metalness: 0.5 });
+    const houseGeo = new THREE.BoxGeometry(1.9, 0.1, 0.6);
+    const tubeGeo = new THREE.BoxGeometry(1.6, 0.05, 0.28);
     const spots = floorCells.filter(([x, z]) => x % 4 === 1 && z % 4 === 2 && info.rows[z][x] === ".");
     for (const r of info.rooms) {   // her odanın ortasında en az bir lamba
       const [x0, z0, x1, z1] = r.r;
@@ -189,11 +190,17 @@ export function buildWorld(scene, map) {
     }
     spots.forEach(([x, z]) => {
       const isCenter = info.rooms.some((r) => ((r.r[0] + r.r[2]) >> 1) === x && ((r.r[1] + r.r[3]) >> 1) === z);
-      const working = isCenter || ((x * 31 + z * 17) % 5) < 3;
-      const lamp = new THREE.Mesh(lampGeo, working ? lampOn.clone() : lampOff);
-      lamp.position.set((x + 0.5) * cs, wallH - 0.08, (z + 0.5) * cs);
-      group.add(lamp);
-      if (working) L.lamps.push({ x, z, wx: (x + 0.5) * cs, wz: (z + 0.5) * cs, mesh: lamp, seed: x * 3 + z * 7, emergency: ((x + z) % 3) === 0 });
+      const roll = (x * 31 + z * 17 + lv * 7) % 10;
+      const type = isCenter && roll >= 7 ? "flick" : isCenter ? "ok" : roll < 4 ? "ok" : roll < 7 ? "flick" : "dead";
+      const house = new THREE.Mesh(houseGeo, houseMat);
+      house.position.set((x + 0.5) * cs, wallH - 0.05, (z + 0.5) * cs);
+      group.add(house);
+      const tubeMat = new THREE.MeshStandardMaterial({ color: type === "dead" ? 0x1c1e20 : 0xdfe8ff, emissive: th.lamp, emissiveIntensity: type === "dead" ? 0 : 1 });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      tube.position.set((x + 0.5) * cs, wallH - 0.12, (z + 0.5) * cs);
+      if (type === "dead" && (x + z) % 2) tube.rotation.z = 0.08;   // sarkık, kırık tüp
+      group.add(tube);
+      L.lamps.push({ x, z, wx: (x + 0.5) * cs, wz: (z + 0.5) * cs, mesh: tube, seed: x * 3 + z * 7, type });
     });
 
     // --- havalandırma ızgaraları (tavan)
@@ -405,27 +412,38 @@ export function buildWorld(scene, map) {
     }
   };
 
-  // ---- lambalar: oyuncuya en yakın birkaçına ışık ver. pw=0: yalnızca kırmızı acil ışıklar.
+  // ---- lambalar: oyuncuya en yakın birkaçına ışık ver. Enerji yokken hepsi loş ve sarımsı; bozuklar titrer, ölüler hiç yanmaz.
   world.updateLamps = (px, pz, time, pw, black) => {
     const L = world.levels[world.currentLv];
     if (!L) return;
     const th = THEMES[world.currentLv] || THEMES[0];
-    const list = L.lamps.map((l) => ({ l, d: (l.wx - px) ** 2 + (l.wz - pz) ** 2 }));
-    for (const it of list) {
-      const flick = Math.sin(time * 13 + it.l.seed) * Math.sin(time * 5.3 + it.l.seed * 2) > 0.82 ? 0.15 : 1;
-      it.l.f = flick;
-      const on = (pw || it.l.emergency) && !black;
-      it.l.mesh.material.emissive.setHex(pw ? th.lamp : 0xff2a1f);
-      it.l.mesh.material.emissiveIntensity = on ? (flick > 0.5 ? (pw ? 1.1 : 0.7) : 0.1) : 0;
+    const cand = [];
+    for (const l of L.lamps) {
+      let f = 0;
+      if (!black) {
+        if (l.type === "ok") f = Math.sin(time * 13 + l.seed) * Math.sin(time * 5.3 + l.seed * 2) > 0.93 ? 0.4 : 1;
+        else if (l.type === "flick") {   // kısa yanıp sönen, çoğunlukla karanlık bozuk lamba
+          const ph = (time * 1.7 + l.seed * 0.37) % 4;
+          f = ph < 0.35 ? (Math.sin(time * 40 + l.seed) > 0 ? 1 : 0.1) : ph > 3.1 ? 0.6 : 0;
+        }
+      }
+      l.f = f;
+      const k = pw ? 1 : 0.4;
+      l.mesh.material.emissive.setHex(pw ? th.lamp : 0xffb070);
+      l.mesh.material.emissiveIntensity = l.type === "dead" ? 0 : f * (pw ? 1.1 : 0.6);
+      if (f > 0.05 && l.type !== "dead") {
+        const d = (l.wx - px) ** 2 + (l.wz - pz) ** 2;
+        if (d < 22 * 22) cand.push({ l, d, k });
+      }
     }
-    const cand = black ? [] : list.filter((it) => pw || it.l.emergency).sort((a, b) => a.d - b.d);
+    cand.sort((a, b) => a.d - b.d);
     for (let i = 0; i < world.pool.length; i++) {
       const P = world.pool[i];
       const it = cand[i];
-      if (!it || it.d > 20 * 20) { P.intensity = 0; continue; }
+      if (!it) { P.intensity = 0; continue; }
       P.position.set(it.l.wx, 3.1, it.l.wz);
-      P.color.setHex(pw ? th.lamp : 0xff3a2a);
-      P.intensity = (pw ? 6 : 3.2) * it.l.f;
+      P.color.setHex(pw ? th.lamp : 0xffb070);
+      P.intensity = 4.2 * it.k * it.l.f;
     }
   };
 

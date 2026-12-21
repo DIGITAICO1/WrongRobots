@@ -226,8 +226,8 @@ export function makeNameTag(text, color = "#ffffff") {
 // ---------------------------------------------------------------- robotlar
 // kind 0 sürünen/yürüyen, 1 koşucu (çok hızlı), 2 ağır, 3 PROTOTİP (uzun, kollar yere kadar, ağzı yarık)
 const CFG = [
-  { body: 0x56616c, accent: 0xff2a1f, torso: [0.62, 0.7, 0.38], head: [0.34, 0.3, 0.34], arm: [0.14, 0.8, 0.14], leg: [0.2, 0.85, 0.2], s: 1.0 },
-  { body: 0x33383e, accent: 0xff8a1f, torso: [0.46, 0.62, 0.28], head: [0.26, 0.26, 0.3], arm: [0.1, 1.0, 0.1], leg: [0.13, 1.05, 0.13], s: 1.0 },
+  { body: 0x3e464d, accent: 0xff2a1f, torso: [0.6, 0.72, 0.36], head: [0.36, 0.34, 0.34], arm: [0.12, 1.0, 0.12], leg: [0.18, 0.85, 0.18], s: 1.0 },
+  { body: 0x24282c, accent: 0xff8a1f, torso: [0.4, 0.62, 0.24], head: [0.26, 0.4, 0.3], arm: [0.085, 1.15, 0.085], leg: [0.11, 1.1, 0.11], s: 1.05 },
   { body: 0xa98a18, accent: 0xff2a1f, torso: [0.95, 0.95, 0.6], head: [0.42, 0.3, 0.42], arm: [0.26, 0.85, 0.26], leg: [0.32, 0.8, 0.32], s: 1.55 },
   { body: 0x1a1c21, accent: 0xff1010, torso: [0.5, 0.95, 0.28], head: [0.3, 0.46, 0.3], arm: [0.085, 1.75, 0.085], leg: [0.11, 1.55, 0.11], s: 1.2 },
 ];
@@ -236,8 +236,12 @@ export function createRobot(kind) {
   const c = CFG[kind] || CFG[0];
   const g = new THREE.Group();
   g.rotation.order = "YXZ";
-  const bodyMat = std(c.body, { roughness: 0.55, metalness: 0.55 });
-  const darkMat = std(0x0e1013, { roughness: 0.8, metalness: 0.3 });
+  const rust = kind === 2 ? 0x6b4a1a : c.body;
+  const bodyMat = std(rust, { roughness: 0.75, metalness: 0.5 });
+  const darkMat = std(0x07080a, { roughness: 0.9, metalness: 0.3 });
+  const boneMat = std(0x8d8f8c, { roughness: 0.6, metalness: 0.6 });
+  const bloodMat = std(0x3a0505, { roughness: 0.35, metalness: 0.1 });
+  const maskMat = std(kind === 3 ? 0xd9d4c4 : 0x9a9c98, { roughness: 0.55, metalness: 0.15 });
   const eyeMat = new THREE.MeshStandardMaterial({ color: c.accent, emissive: c.accent, emissiveIntensity: 1, roughness: 0.3 });
   const accentMat = glow(c.accent, 0.8);
   const u = { mats: [bodyMat], eyeMat, accentMat, kind, lie: 0, lieTarget: 0, scale: c.s };
@@ -248,84 +252,160 @@ export function createRobot(kind) {
     const p = pivot(x, L, 0);
     const m = mesh(box(c.leg[0], L, c.leg[2]), bodyMat);
     m.position.y = -L / 2;
+    // dizde açık kablo/piston
+    const piston = mesh(cyl(c.leg[0] * 0.25, L * 0.45, 6), boneMat);
+    piston.position.set(0, -L * 0.45, c.leg[2] * 0.55);
     const foot = mesh(box(c.leg[0] * 1.3, 0.12, c.leg[2] * 1.8), darkMat);
     foot.position.set(0, -L + 0.04, c.leg[2] * 0.3);
-    p.add(m, foot);
+    const talon = mesh(box(0.04, 0.05, 0.22), boneMat);
+    talon.position.set(0, -L + 0.06, c.leg[2] * 1.3);
+    p.add(m, piston, foot, talon);
     return p;
   };
   u.legL = mkLeg(-tw * 0.28);
   u.legR = mkLeg(tw * 0.28);
+
   const torso = new THREE.Group();
   torso.position.y = L;
   const tm = mesh(box(tw, th, td), bodyMat);
   tm.position.y = th / 2;
-  const vent = mesh(box(tw * 0.55, th * 0.22, 0.04), accentMat);
-  vent.position.set(0, th * 0.55, td / 2 + 0.01);
+  // yırtık göğüs: içi görünen kaburgalar ve kırmızı çekirdek
+  const cavity = mesh(box(tw * 0.62, th * 0.5, 0.06), darkMat);
+  cavity.position.set(tw * 0.08, th * 0.58, td / 2 + 0.005);
+  const core = mesh(box(tw * 0.22, th * 0.2, 0.05), accentMat);
+  core.position.set(tw * 0.08, th * 0.6, td / 2 + 0.03);
+  torso.add(tm, cavity, core);
+  for (let i = 0; i < 4; i++) {
+    const rib = mesh(box(tw * 0.58, 0.035, 0.05), boneMat);
+    rib.position.set(tw * 0.08, th * (0.38 + i * 0.12), td / 2 + 0.06);
+    rib.rotation.z = (i % 2 ? 0.07 : -0.07);
+    torso.add(rib);
+  }
+  // kan lekeleri
+  for (let i = 0; i < 3; i++) {
+    const st = mesh(box(0.12 + i * 0.05, 0.28 + i * 0.1, 0.02), bloodMat);
+    st.position.set(-tw * 0.3 + i * tw * 0.28, th * (0.25 + (i % 2) * 0.2), td / 2 + 0.012);
+    torso.add(st);
+  }
   const back = mesh(box(tw * 0.7, th * 0.6, 0.2), darkMat);
   back.position.set(0, th * 0.55, -td / 2 - 0.08);
-  torso.add(tm, vent, back);
+  torso.add(back);
+  // omurga dikenleri
+  for (let i = 0; i < 5; i++) {
+    const sp = mesh(box(0.04, 0.05, 0.14), boneMat);
+    sp.position.set(0, th * (0.2 + i * 0.16), -td / 2 - 0.2);
+    torso.add(sp);
+  }
+  // sarkan kablolar
+  for (let i = 0; i < 4; i++) {
+    const w = mesh(cyl(0.012, 0.45 + (i % 2) * 0.2, 4), darkMat);
+    w.position.set(-tw * 0.35 + i * tw * 0.23, -0.1, td / 2 - 0.02);
+    w.rotation.z = (i - 1.5) * 0.12;
+    torso.add(w);
+  }
   g.add(u.legL, u.legR, torso);
   u.torso = torso;
 
-  const head = pivot(0, th + c.head[1] / 2 + 0.05, 0);
-  const hm = mesh(box(...c.head), kind === 3 ? std(0xcfd2d6, { roughness: 0.6, metalness: 0.1 }) : bodyMat);
-  head.add(hm);
-  if (kind === 3) {
-    // tek kırmızı göz + yarık ağız: Prototip hissi veren özgün tasarım
-    const e1 = mesh(box(0.07, 0.07, 0.05), eyeMat);
-    e1.position.set(-0.07, 0.1, c.head[2] / 2 + 0.01);
-    const e2 = mesh(box(0.07, 0.07, 0.05), eyeMat);
-    e2.position.set(0.07, 0.1, c.head[2] / 2 + 0.01);
-    const mouth = mesh(box(c.head[0] * 0.85, 0.07, 0.05), darkMat);
-    mouth.position.set(0, -0.1, c.head[2] / 2 + 0.01);
-    head.add(e1, e2, mouth);
-    for (let i = 0; i < 6; i++) {
-      const tooth = mesh(box(0.025, 0.07, 0.04), std(0xe9e3d0));
-      tooth.position.set(-0.11 + i * 0.044, -0.1, c.head[2] / 2 + 0.03);
-      head.add(tooth);
-    }
-    u.jaw = mouth;
-  } else {
-    const eye = mesh(box(c.head[0] * 0.7, c.head[1] * 0.28, 0.05), eyeMat);
-    eye.position.set(0, 0.02, c.head[2] / 2 + 0.01);
+  // ---- kafa: çatlak maske, çene ve dişler
+  const hw = c.head[0], hh = c.head[1], hd = c.head[2];
+  const head = pivot(0, th + hh / 2 + 0.05, 0);
+  const skull = mesh(box(hw, hh * 0.72, hd), kind === 3 ? maskMat : bodyMat);
+  skull.position.y = hh * 0.14;
+  head.add(skull);
+  const jaw = pivot(0, -hh * 0.2, hd * 0.2);
+  const jawM = mesh(box(hw * 0.86, hh * 0.22, hd * 0.7), darkMat);
+  jawM.position.set(0, -hh * 0.08, hd * 0.12);
+  jaw.add(jawM);
+  const nTeeth = kind === 3 ? 9 : 6;
+  for (let i = 0; i < nTeeth; i++) {
+    const tx = -hw * 0.38 + (i + 0.5) * (hw * 0.76 / nTeeth);
+    const tooth = mesh(box(0.022, kind === 3 ? 0.1 : 0.06, 0.025), std(0xe6e0cc, { roughness: 0.5 }));
+    tooth.position.set(tx, hh * 0.04, hd * 0.46);
+    jaw.add(tooth);
+    const top = tooth.clone();
+    top.position.set(tx, hh * 0.2, 0);
+    top.position.z = hd * 0.2;
+    head.add(top);
+    top.position.y = -hh * 0.06;
+    top.position.z = hd / 2 + 0.01;
+  }
+  head.add(jaw);
+  u.jaw = jaw;
+  // gözler: çukur + parlayan göz
+  const sock = hw * 0.26;
+  for (const sx of [-1, 1]) {
+    const hole = mesh(box(sock, sock * 1.1, 0.05), darkMat);
+    hole.position.set(sx * hw * 0.22, hh * 0.28, hd / 2 + 0.005);
+    head.add(hole);
+    const eye = mesh(box(kind === 1 ? sock * 0.5 : sock * 0.55, sock * 0.5, 0.05), eyeMat);
+    eye.position.set(sx * hw * 0.22 + (kind === 3 ? sx * -0.01 : 0), hh * 0.28, hd / 2 + 0.03);
+    if (kind === 0 && sx === 1) eye.scale.set(1.7, 1.7, 1);   // bir göz büyük, asimetrik
     head.add(eye);
   }
-  if (kind === 1) {
-    const ant = mesh(cyl(0.012, 0.3, 5), darkMat);
-    ant.position.set(0.08, c.head[1] / 2 + 0.12, 0);
-    head.add(ant);
+  // çatlak
+  const crack = mesh(box(0.02, hh * 0.5, 0.04), darkMat);
+  crack.position.set(hw * 0.1, hh * 0.15, hd / 2 + 0.012);
+  crack.rotation.z = 0.5;
+  head.add(crack);
+  if (kind === 1) {   // koşucu: uzun kafatası ve anten
+    const horn = mesh(box(0.05, 0.3, 0.05), boneMat);
+    horn.position.set(0.05, hh * 0.7, -0.05);
+    horn.rotation.z = -0.4;
+    head.add(horn);
+  }
+  if (kind === 3) {   // prototip: ağız köşelerine dikiş ve yarık kafa dikişi
+    for (let i = -3; i <= 3; i++) {
+      const stitch = mesh(box(0.012, 0.07, 0.012), darkMat);
+      stitch.position.set(i * hw * 0.12, -hh * 0.12, hd / 2 + 0.02);
+      head.add(stitch);
+    }
+    const seam = mesh(box(hw * 1.02, 0.015, hd * 1.02), darkMat);
+    seam.position.y = hh * 0.35;
+    head.add(seam);
   }
   torso.add(head);
   u.head = head;
 
-  const mkArm = (x) => {
+  // ---- kollar: uzun, pençeli, sarkan hasar
+  const mkArm = (x, long) => {
+    const len = c.arm[1] * (long ? 1.15 : 1);
     const p = pivot(x, th - 0.1, 0);
-    const m = mesh(box(c.arm[0], c.arm[1], c.arm[2]), bodyMat);
-    m.position.y = -c.arm[1] / 2;
-    const claw = mesh(box(c.arm[0] * 1.6, kind === 3 ? 0.4 : 0.22, c.arm[2] * 1.6), darkMat);
-    claw.position.y = -c.arm[1] - 0.05;
-    p.add(m, claw);
-    if (kind === 3) {
-      for (let i = -1; i <= 1; i++) {
-        const f = mesh(box(0.025, 0.35, 0.025), darkMat);
-        f.position.set(i * 0.05, -c.arm[1] - 0.3, 0.02);
-        p.add(f);
-      }
+    const m = mesh(box(c.arm[0], len, c.arm[2]), bodyMat);
+    m.position.y = -len / 2;
+    const elbow = mesh(box(c.arm[0] * 1.4, 0.14, c.arm[2] * 1.4), darkMat);
+    elbow.position.y = -len * 0.5;
+    const claw = mesh(box(c.arm[0] * 1.6, kind === 3 ? 0.3 : 0.2, c.arm[2] * 1.6), darkMat);
+    claw.position.y = -len - 0.05;
+    p.add(m, elbow, claw);
+    const nf = kind === 3 ? 4 : 3;
+    for (let i = 0; i < nf; i++) {
+      const f = mesh(box(0.022, kind === 3 ? 0.5 : 0.32, 0.022), boneMat);
+      f.position.set((i - (nf - 1) / 2) * 0.05, -len - (kind === 3 ? 0.35 : 0.24), 0.02);
+      f.rotation.x = -0.15;
+      p.add(f);
     }
     if (kind === 2) {
-      const sh = mesh(box(c.arm[0] * 1.5, 0.3, c.arm[2] * 1.5), bodyMat);
-      sh.position.y = 0.05;
+      const sh = mesh(box(c.arm[0] * 1.7, 0.34, c.arm[2] * 1.7), bodyMat);
+      sh.position.y = 0.06;
       p.add(sh);
     }
+    const dr = mesh(box(c.arm[0] * 0.8, 0.25, 0.02), bloodMat);
+    dr.position.set(0, -len * 0.75, c.arm[2] / 2 + 0.012);
+    p.add(dr);
     return p;
   };
-  u.armL = mkArm(-(tw / 2 + c.arm[0] / 2 + 0.02));
-  u.armR = mkArm(tw / 2 + c.arm[0] / 2 + 0.02);
+  u.armL = mkArm(-(tw / 2 + c.arm[0] / 2 + 0.02), false);
+  u.armR = mkArm(tw / 2 + c.arm[0] / 2 + 0.02, true);   // sağ kol daha uzun: asimetri
   torso.add(u.armL, u.armR);
   if (kind === 2) {
     const st = mesh(box(tw + 0.02, 0.1, td + 0.02), darkMat);
     st.position.y = th * 0.25;
     torso.add(st);
+    for (let i = 0; i < 3; i++) {   // omuz zinciri/çivileri
+      const sp = mesh(cyl(0.025, 0.3, 5), boneMat);
+      sp.position.set(-tw * 0.3 + i * tw * 0.3, th + 0.1, 0);
+      torso.add(sp);
+    }
   }
   u.flashT = 0;
   g.userData = u;
@@ -368,11 +448,12 @@ export function animateRobot(g, state, speed, t, dt, id) {
     u.armL.rotation.x = -sw * 0.5;
     u.armR.rotation.x = sw * 0.5;
   }
+  if (u.jaw) u.jaw.rotation.x = chase ? 0.55 + Math.abs(Math.sin(t * 22 + id)) * 0.5 : Math.max(0, Math.sin(t * 0.9 + id) * 0.12);
+  if (state !== 5 && Math.sin(t * 3.1 + id * 2.3) > 0.97) u.head.rotation.z = (Math.random() - 0.5) * 0.7;   // seğirme
   u.torso.rotation.x = u.kind === 1 && chase ? 0.4 : u.kind === 3 && chase ? 0.3 : (chase ? 0.15 : 0);
   u.head.rotation.y = state === 0 ? Math.sin(t * 0.8 + id) * 0.6 : 0;
   if (u.kind === 3) {
     u.head.rotation.z = chase ? Math.sin(t * 30 + id) * 0.12 : Math.sin(t * 1.3 + id) * 0.2;   // titreyen, yana yatık kafa
-    if (u.jaw) u.jaw.scale.y = chase ? 1.5 + Math.abs(Math.sin(t * 20)) * 1.6 : 1;
   }
   let ei = state === 0 ? 0.8 : state === 1 ? 1.4 : state === 2 ? 2.4 : 3.6;
   if (state === 4) ei = Math.random() < 0.5 ? 0.1 : 3;
