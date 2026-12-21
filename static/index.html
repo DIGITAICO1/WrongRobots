@@ -75,6 +75,7 @@
           <div class="srow2"><span data-i18n="ui.difficulty">Difficulty</span>
             <div class="opts" id="set-diff"><button class="opt" data-v="0" data-i18n="ui.diff0">Easy</button><button class="opt" data-v="1" data-i18n="ui.diff1">Normal</button><button class="opt" data-v="2" data-i18n="ui.diff2">Nightmare</button></div></div>
           <label class="check voices"><input type="checkbox" id="voices" checked> <span data-i18n="ui.voices">Voice lines</span></label>
+          <label class="srow2 voicepick"><span data-i18n="ui.voice">Voice</span><select id="voice-sel"></select></label>
         </div>
 
         <div id="lobby-info" class="info"></div>
@@ -98,10 +99,15 @@
   <div id="flashfx"></div>
   <div id="cross"><i></i></div>
 
-  <div id="objective"></div>
+  <div id="hud-tl">
+    <div id="tasks" class="glass">
+      <h4 id="tasks-title"></h4>
+      <ul id="tasklist"></ul>
+    </div>
+    <div id="mates"></div>
+  </div>
   <div id="levelbadge"></div>
-  <div id="mates"></div>
-  <canvas id="minimap"></canvas>
+  <div id="mapbox" class="glass"><canvas id="minimap"></canvas><div id="map-hint"></div></div>
   <div id="radio" class="hidden"><b>RADIO</b><span id="radio-text"></span></div>
   <div id="subs"></div>
   <div id="banner" class="hidden"></div>
@@ -114,7 +120,7 @@
     <div class="stam"><div id="st-fill"></div><span id="st-text"></span></div>
     <div id="batt" class="batt hidden"><div id="bat-fill"></div><span id="bat-text"></span></div>
   </div>
-  <div id="inv"></div>
+  <div id="invwrap"><div id="inv"></div><div id="inv-hint"></div></div>
   <div id="hud-br"><span class="lbl" id="ammo-lbl">EMP</span><span id="ammo">12 / 24</span></div>
 
   <div id="down" class="hidden">

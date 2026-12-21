@@ -16,6 +16,7 @@ export class Sound {
     this.lang = "en";
     this.tts = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
     this.voiceCache = {};
+    this.voicePref = "";
   }
 
   // Tarayıcılar sesi yalnızca kullanıcı tıkladıktan sonra açar.
@@ -294,11 +295,30 @@ export class Sound {
     }
   }
 
-  // ---- konuşma sentezi (tarayıcının kendi sesi). Her oyuncu için farklı perde.
+  // ---- konuşma sentezi (tarayıcının kendi sesleri). En doğal sesleri seçer; istenirse oyuncu kendisi seçer.
   setSpeech(on, lang) {
     this.voices = !!on;
     if (lang) this.lang = lang;
     if (!on && this.tts) try { this.tts.cancel(); } catch (e) { /* */ }
+  }
+  setVoicePref(name) { this.voicePref = name || ""; }
+  // Kalite puanı: "Natural/Neural/Online" ve Google sesleri robotik olanlardan çok daha insansıdır.
+  rankVoices(lang) {
+    if (!this.tts || !this.tts.getVoices) return [];
+    const want = (lang || this.lang) === "tr" ? "tr" : "en";
+    const bad = /espeak|compact|novelty|fred|albert|bad news|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|zarvox|junior|ralph|kathy/i;
+    const score = (v) => {
+      let sc = 0;
+      if (/natural|neural|online|enhanced|premium|studio/i.test(v.name)) sc += 6;
+      if (/google/i.test(v.name)) sc += 3;
+      if (/microsoft/i.test(v.name)) sc += 1;
+      if (/samantha|daniel|karen|serena|moira|oliver|aria|guy|jenny|davis|sonia|ryan|emel|ahmet|filiz/i.test(v.name)) sc += 2;
+      if (!v.localService) sc += 1;
+      if (want === "en" && /en[-_]US|en[-_]GB/i.test(v.lang)) sc += 1;
+      if (bad.test(v.name)) sc -= 10;
+      return sc;
+    };
+    return this.tts.getVoices().filter((v) => (v.lang || "").toLowerCase().startsWith(want)).sort((a, b) => score(b) - score(a));
   }
   speak(text, id = 0, vol = 1) {
     if (!this.voices || !this.tts || !text || vol < 0.05) return;
@@ -306,14 +326,14 @@ export class Sound {
       const u = new SpeechSynthesisUtterance(text);
       const want = this.lang === "tr" ? "tr" : "en";
       u.lang = want === "tr" ? "tr-TR" : "en-US";
-      if (!this.voiceCache[want]) {
-        const all = this.tts.getVoices ? this.tts.getVoices() : [];
-        this.voiceCache[want] = all.filter((v) => (v.lang || "").toLowerCase().startsWith(want));
-      }
-      const vs = this.voiceCache[want];
-      if (vs && vs.length) u.voice = vs[Math.abs(id) % vs.length];
-      u.pitch = [1.0, 0.7, 1.35, 0.85, 1.2, 0.6][Math.abs(id) % 6];
-      u.rate = 1.05 + (Math.abs(id) % 3) * 0.05;
+      const ranked = this.rankVoices(want);
+      const pref = this.voicePref ? ranked.find((v) => v.name === this.voicePref) : null;
+      // iyi sesler arasında oyuncuya göre dağıt; ses yetersizse perdeyi hafifçe değiştir
+      const good = ranked.filter((v, i) => i < 3);
+      u.voice = pref || (good.length ? good[Math.abs(id) % good.length] : null);
+      const many = !pref && good.length >= 2;
+      u.pitch = many ? 1.0 : [1.0, 0.88, 1.12, 0.94, 1.06, 0.82][Math.abs(id) % 6];
+      u.rate = 0.93 + (Math.abs(id) % 3) * 0.04 + (Math.random() - 0.5) * 0.05;
       u.volume = Math.min(1, vol) * this.vol;
       this.tts.speak(u);
     } catch (e) { /* ses yoksa sessizce geç */ }

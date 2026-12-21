@@ -15,7 +15,7 @@ export default {
     need_players: "At least {n} players are needed to start.", wait_ready: "Wait until everyone is ready.",
     start_hint: "Start the mission when you're ready.", wait_captain: "Waiting for the captain to start.",
     settings: "Mission settings", language: "Language", mature: "Mature language", difficulty: "Difficulty",
-    on: "On", off: "Off", diff0: "Easy", diff1: "Normal", diff2: "Nightmare", voices: "Voice lines (speech)",
+    on: "On", off: "Off", diff0: "Easy", diff1: "Normal", diff2: "Nightmare", voices: "Voice lines (speech)", voice: "Voice", voice_auto: "Auto (best available)",
     chat_ph: "Chat", chat_game_ph: "Type a message and press Enter", ui_lang: "Interface",
     err_room_full: "Room is full.", err_not_found: "Room not found.", err_started: "That mission already started.",
     err_code: "Room code must be 4 letters.", server_full: "Server is full, try again in a moment.",
@@ -30,6 +30,8 @@ export default {
     team_up: "{name} is back on their feet.", team_left: "{name} left the game.", wipe: "VIRUS ERASING",
     slot: "SLOT", empty: "empty", you_are_dead: "You are dead",
   },
+  steps: ["Restore power", "Go to floor 1", "Find the red keycard", "Lift the lockdown", "Go to floor 2", "Download the kill switch", "Bring the wipe key to the terminal", "Defend the terminal"],
+  mission: { title: "MISSION", light: "Find a flashlight", meters: "{n} m", via_lift: "{n} m (elevator)", inv: "INVENTORY", inv_hint: "1-2-3 / wheel: select · Q: use · G: drop", map_hint: "M: full map", done: "done" },
   prompt: {
     revive: "Hold E: revive {name}", insert: "E: insert {item}", hold: "Hold E: {task}", terminal_in: "E: insert wipe key",
     lift: "E: use elevator", door_open: "E: open door", door_close: "E: close door", door_locked: "Locked: needs {item}",

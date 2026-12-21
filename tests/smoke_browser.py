@@ -68,8 +68,9 @@ async def main():
         await B.wait_for_selector("#game:not(.hidden)", timeout=5000)
         ok("brief shown", await A.is_visible("#brief"), await A.inner_text("#brief-title"))
         await A.wait_for_function("window.__wr.G.went", timeout=15000)
-        print("objective:", await A.inner_text("#objective"))
-        ok("objective asks for flashlight", "flashlight" in (await A.inner_text("#objective")).lower())
+        print("tasks:", (await A.inner_text("#tasklist")).replace("\n"," | "))
+        ok("task list asks for flashlight", "flashlight" in (await A.inner_text("#tasklist")).lower())
+        ok("inventory visible", await A.is_visible("#inv") and await A.is_visible("#invwrap"))
         ok("3 inventory slots", await A.evaluate("document.querySelectorAll('.slot3').length") == 3)
         ok("level badge shows room", len((await A.inner_text("#levelbadge")).strip()) > 3, await A.inner_text("#levelbadge"))
         room = next(iter(gamemain.HUB.rooms.values()))
@@ -147,6 +148,7 @@ async def main():
         await asyncio.sleep(4.2)
         ok("arrived on floor 1", await A.evaluate("window.__wr.G.lv") == 1 and await A.evaluate("window.__wr.G.world.currentLv") == 1,
            await A.inner_text("#levelbadge"))
+        if os.environ.get("SHOT"): await A.screenshot(path=os.environ["SHOT"])
         # ---- harita
         await A.keyboard.press("KeyM"); await asyncio.sleep(0.3)
         ok("big map opens", await A.is_visible("#bigmap"))

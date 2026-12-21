@@ -15,7 +15,7 @@ export default {
     need_players: "Başlamak için en az {n} oyuncu gerekli.", wait_ready: "Herkesin hazır olmasını bekle.",
     start_hint: "Hazırsanız görevi başlat.", wait_captain: "Kaptanın başlatmasını bekle.",
     settings: "Görev ayarları", language: "Dil", mature: "Küfürlü konuşma", difficulty: "Zorluk",
-    on: "Açık", off: "Kapalı", diff0: "Kolay", diff1: "Normal", diff2: "Kabus", voices: "Sesli replikler (konuşma)",
+    on: "Açık", off: "Kapalı", diff0: "Kolay", diff1: "Normal", diff2: "Kabus", voices: "Sesli replikler (konuşma)", voice: "Ses", voice_auto: "Otomatik (en iyi mevcut)",
     chat_ph: "Sohbet", chat_game_ph: "Mesaj yaz, Enter ile gönder", ui_lang: "Arayüz",
     err_room_full: "Oda dolu.", err_not_found: "Böyle bir oda bulunamadı.", err_started: "Bu odada oyun başlamış.",
     err_code: "Oda kodu 4 harfli olmalı.", server_full: "Sunucu şu an dolu, biraz sonra tekrar dene.",
@@ -30,6 +30,8 @@ export default {
     team_up: "{name} ayağa kalktı.", team_left: "{name} oyundan ayrıldı.", wipe: "VİRÜS SİLİNİYOR",
     slot: "SLOT", empty: "boş", you_are_dead: "Öldün",
   },
+  steps: ["Enerjiyi geri getir", "1. kata çık", "Kırmızı kartı bul", "Kilitlenmeyi kaldır", "2. kata çık", "Kill switch'i indir", "Silme anahtarını terminale götür", "Terminali koru"],
+  mission: { title: "GÖREV", light: "Bir el feneri bul", meters: "{n} m", via_lift: "{n} m (asansör)", inv: "ENVANTER", inv_hint: "1-2-3 / tekerlek: seç · Q: kullan · G: bırak", map_hint: "M: büyük harita", done: "tamam" },
   prompt: {
     revive: "E (basılı tut): {name} adlı oyuncuyu diriltmek", insert: "E: {item} tak", hold: "E (basılı tut): {task}", terminal_in: "E: silme anahtarını tak",
     lift: "E: asansörü kullan", door_open: "E: kapıyı aç", door_close: "E: kapıyı kapat", door_locked: "Kilitli: {item} gerekli",

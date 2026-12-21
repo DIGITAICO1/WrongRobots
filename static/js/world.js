@@ -428,7 +428,7 @@ export function buildWorld(scene, map) {
         }
       }
       l.f = f;
-      const k = pw ? 1 : 0.4;
+      const k = pw ? 1 : 0.7;
       l.mesh.material.emissive.setHex(pw ? th.lamp : 0xffb070);
       l.mesh.material.emissiveIntensity = l.type === "dead" ? 0 : f * (pw ? 1.1 : 0.6);
       if (f > 0.05 && l.type !== "dead") {

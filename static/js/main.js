@@ -108,6 +108,7 @@ function refreshTexts() {
   $("ul-en").classList.toggle("sel", lang() === "en");
   $("ul-tr").classList.toggle("sel", lang() === "tr");
   $("chatin").placeholder = t("ui.chat_game_ph");
+  if (S.fillVoices) S.fillVoices();
 }
 
 function setLocalLang(code) {
@@ -447,7 +448,8 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(74, 1, 0.05, 90);
     this.camera.rotation.order = "YXZ";
     this.scene.add(this.camera);
-    this.scene.add(new THREE.AmbientLight(0x2a3140, 0.95));
+    this.ambient = new THREE.AmbientLight(0x2a3140, 0.95);
+    this.scene.add(this.ambient);
     this.map = m.map;
     this.world = buildWorld(this.scene, m.map);
     this.lv = 0;
@@ -756,6 +758,10 @@ class Game {
     $("bigmap-title").textContent = t("map.title");
     $("bigmap-hint").textContent = t("map.hint");
     $("st-text").textContent = t("hud.stamina");
+    $("tasks-title").textContent = t("mission.title");
+    $("inv-hint").textContent = t("mission.inv_hint");
+    $("map-hint").textContent = t("mission.map_hint");
+    this._taskKey = "";
     $("btn-tolobby").textContent = t("end.to_lobby");
     $("subs").textContent = "";
     const mates = $("mates");
@@ -798,6 +804,7 @@ class Game {
     const box = $("inv");
     box.textContent = "";
     this.slotEls = [];
+    $("invwrap").dataset.label = t("mission.inv");
     for (let i = 0; i < 3; i++) {
       const s = el("div", "slot3 empty");
       s.appendChild(el("span", "num", String(i + 1)));
@@ -853,13 +860,39 @@ class Game {
     return { x: (this.map.lift[0] + 0.5) * CS, z: (this.map.lift[1] + 0.5) * CS };
   }
 
+  distText() {
+    const tg = this.objTarget();
+    if (!tg) return "";
+    const d = Math.round(Math.hypot(tg.x - this.x, tg.z - this.z));
+    return t(tg.viaLift ? "mission.via_lift" : "mission.meters", { n: d });
+  }
+
+  // Sol üstteki görev listesi: biten adımlar işaretli, sıradaki parlak, sonraki iki adım soluk
   updateObjective() {
     const o = this.obj;
-    let text;
-    if (!this.went) text = t("hud.brief_count", { n: Math.ceil(this.briefLeft) });
-    else if (o.ob === 0 && !this.hl) text = t("ob_light");
-    else text = tt("ob")[o.ob].replace("{n}", o.obn);
-    $("objective").textContent = text;
+    const list = $("tasklist");
+    const rows = [];
+    if (!this.went) rows.push({ cls: "cur", text: t("hud.brief_count", { n: Math.ceil(this.briefLeft) }) });
+    else {
+      const steps = tt("steps");
+      if (o.ob === 0 && !this.hl) rows.push({ cls: "cur", text: t("mission.light"), dist: true });
+      else if (o.ob === 0) rows.push({ cls: "done", text: t("mission.light") });
+      if (o.ob > 0) rows.push({ cls: "done", text: steps[o.ob - 1] });
+      if (!(o.ob === 0 && !this.hl)) rows.push({ cls: "cur", text: tt("ob")[o.ob].replace("{n}", o.obn), dist: true });
+      const from = o.ob === 0 && !this.hl ? 0 : o.ob + 1;
+      for (let i = from; i < Math.min(steps.length, from + 2); i++) rows.push({ cls: "next", text: steps[i] });
+    }
+    const key = JSON.stringify(rows) + (this.went ? this.distText() : "");
+    if (key === this._taskKey) return;
+    this._taskKey = key;
+    list.textContent = "";
+    for (const r of rows) {
+      const li = el("li", r.cls);
+      li.appendChild(el("span", "box", r.cls === "done" ? "✓" : r.cls === "cur" ? "▶" : "○"));
+      li.appendChild(el("span", "txt", r.text));
+      if (r.dist) { const d = this.distText(); if (d) li.appendChild(el("span", "dist", d)); }
+      list.appendChild(li);
+    }
   }
 
   roomName(lv, x, z) {
@@ -1140,7 +1173,10 @@ class Game {
       } else if (k === "iadd") this.world.addItem(ev[1], ev[2], ev[3], ev[4], ev[5]);
       else if (k === "irem") this.world.removeItem(ev[1]);
       else if (k === "pick") {
-        if (ev[1] === this.myId) { snd.pickup(); toast(t("item." + ICODE_NAME[ev[2]]), 1500); }
+        if (ev[1] === this.myId) {
+          snd.pickup(); toast(t("item." + ICODE_NAME[ev[2]]), 1500);
+          $("invwrap").classList.add("pulse"); this.later(() => $("invwrap").classList.remove("pulse"), 1200);
+        }
       } else if (k === "note") {
         if (ev[1] === this.myId) this.showNote(ev[2]);
       } else if (k === "tins") {
@@ -1486,6 +1522,7 @@ class Game {
     if (this.mapT <= 0) {
       this.mapT = 0.12;
       this.paintMap();
+      this.updateObjective();
       if (this.mapOpen) this.paintBig();
       const rn = this.roomName(this.viewLv, vt ? vt.x : this.x, vt ? vt.z : this.z);
       $("levelbadge").textContent = `${t("lift.f" + this.viewLv)}${rn ? "  ·  " + rn : ""}`;
@@ -1517,6 +1554,11 @@ class Game {
     cam.rotation.set(pitch + sy, yaw + sx, this.st === 1 ? 0.35 : 0);
     let inten = flOn ? 55 : 0;
     if (inten && this.st === 0 && this.bat < 15) inten *= Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.1 ? 0.9 : 0.15;
+    if (this.st !== 2 && !this.hl) {   // el feneri yokken: yakın çevreyi gösteren geniş, zayıf bir parıltı
+      this.flash.angle = 1.15; this.flash.penumbra = 1; this.flash.distance = 18;
+      inten = 14;
+    } else { this.flash.angle = 0.5; this.flash.penumbra = 0.55; this.flash.distance = 36; }
+    this.ambient.intensity = this.hl ? 0.95 : 1.6;
     this.flash.intensity = this.blackout > 0.9 ? 0 : inten;
     this.gun.visible = this.st === 0;
     this.gun.position.z = -0.5 + this.recoil * 0.07;
@@ -1637,6 +1679,31 @@ class Game {
   }
 }
 
+// ------------------------------------------------------------------ ses seçici
+function initVoicePicker() {
+  const sel = $("voice-sel");
+  const fill = () => {
+    const list = snd.rankVoices(lang());
+    const saved = store("wr_voice") || "";
+    sel.textContent = "";
+    const auto = el("option", "", t("ui.voice_auto"));
+    auto.value = "";
+    sel.appendChild(auto);
+    list.forEach((v) => { const o = el("option", "", `${v.name}${v.localService ? "" : " ☁"}`); o.value = v.name; sel.appendChild(o); });
+    sel.value = list.some((v) => v.name === saved) ? saved : "";
+    snd.setVoicePref(sel.value);
+  };
+  fill();
+  S.fillVoices = fill;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.onvoiceschanged = fill;
+  sel.addEventListener("change", () => {
+    store("wr_voice", sel.value);
+    snd.setVoicePref(sel.value);
+    snd.setSpeech($("voices").checked, lang());
+    snd.speak(lang() === "tr" ? "Beni duyabiliyor musun?" : "Can you hear me? Stay close.", 1, 1);
+  });
+}
+
 // ------------------------------------------------------------------ başlangıç
 function init() {
   S.name = store("wr_name") || "";
@@ -1671,6 +1738,7 @@ function init() {
   });
   $("vol").addEventListener("input", (e) => snd.setVolume(Number(e.target.value)));
   $("voices").addEventListener("change", (e) => { store("wr_voices", e.target.checked); snd.setSpeech(e.target.checked, lang()); });
+  initVoicePicker();
   $("ul-en").addEventListener("click", () => setLocalLang("en"));
   $("ul-tr").addEventListener("click", () => setLocalLang("tr"));
   $("set-lang").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) sendSettings({ lang: b.dataset.v }); });
