@@ -75,6 +75,7 @@ class Room:
         self.world = None
         self.task = None
         self.ended = False
+        self.settings = {"lang": "en", "mature": True, "diff": 1}
 
     # --- yayın
     def broadcast(self, obj, droppable=False):
@@ -85,7 +86,7 @@ class Room:
     def lobby_msg(self):
         return {
             "t": "room", "code": self.code, "host": self.host_id, "state": self.state,
-            "pub": self.public, "max": C.MAX_PLAYERS, "min": C.MIN_PLAYERS,
+            "pub": self.public, "max": C.MAX_PLAYERS, "min": C.MIN_PLAYERS, "set": self.settings,
             "players": [p.lobby_dict() for p in self.players.values()],
         }
 
@@ -125,7 +126,7 @@ class Room:
     # --- mesajlar
     def handle(self, p, m):
         t = m.get("t")
-        if t in ("inp", "shoot", "use", "hold", "reload"):
+        if t in ("inp", "shoot", "use", "hold", "reload", "sel", "useitem", "drop", "lift"):
             w = self.world
             if self.state != "play" or w is None:
                 return
@@ -139,6 +140,14 @@ class Room:
                 w.set_hold(p, m.get("v"))
             elif t == "reload":
                 w.on_reload(p)
+            elif t == "sel":
+                w.on_sel(p, m.get("i"))
+            elif t == "useitem":
+                w.on_useitem(p)
+            elif t == "drop":
+                w.on_drop(p)
+            elif t == "lift":
+                w.on_lift(p, m.get("to"))
             return
         if t == "chat":
             now = time.monotonic()
@@ -156,6 +165,16 @@ class Room:
                 p.profile = clean_profile(m.get("pf"), p.profile)
                 p.name = clean_name(m.get("name"), p.name)
                 self.push_lobby()
+            elif t == "settings" and p.id == self.host_id:
+                lang = m.get("lang")
+                if lang in C.LANGS:
+                    self.settings["lang"] = lang
+                if isinstance(m.get("mature"), bool):
+                    self.settings["mature"] = m["mature"]
+                d = m.get("diff")
+                if isinstance(d, int) and not isinstance(d, bool) and 0 <= d <= 2:
+                    self.settings["diff"] = d
+                self.push_lobby()
             elif t == "ready":
                 p.ready = bool(m.get("v"))
                 self.push_lobby()
@@ -168,21 +187,22 @@ class Room:
     def try_start(self, host):
         n = len(self.players)
         if n < C.MIN_PLAYERS:
-            host.client.send({"t": "err", "msg": f"Başlamak için en az {C.MIN_PLAYERS} oyuncu gerekli."})
+            host.client.send({"t": "err", "k": "need_players", "n": C.MIN_PLAYERS, "msg": f"At least {C.MIN_PLAYERS} players are needed to start."})
             return
         if any(not q.ready for q in self.players.values() if q.id != self.host_id):
-            host.client.send({"t": "err", "msg": "Herkes hazır olmalı."})
+            host.client.send({"t": "err", "k": "wait_ready", "msg": "Everyone must be ready."})
             return
         self.state = "play"
         self.ended = False
         for q in self.players.values():
             q.ready = False
-        self.world = World(self.players)
-        info = self.world.map.client_info()
+        self.world = World(self.players, settings=self.settings)
+        info = self.world.client_info()
         roster = [{"id": q.id, "name": q.name, "pf": q.profile, "x": round(q.x, 2), "z": round(q.z, 2)}
                   for q in self.players.values()]
         for q in self.players.values():
-            q.client.send({"t": "start", "map": info, "pl": roster, "you": q.id, "brief": C.BRIEF_SECONDS})
+            q.client.send({"t": "start", "map": info, "pl": roster, "you": q.id, "brief": C.BRIEF_SECONDS,
+                           "set": self.settings})
         self.push_lobby()
         self.task = asyncio.get_running_loop().create_task(self.run())
 
@@ -222,7 +242,7 @@ class Room:
                 for q in list(self.players.values()):
                     msg = dict(base)
                     msg["me"] = w.me_block(q)
-                    q.client.send(msg, droppable=True)
+                    q.client.send(msg, droppable=not base["ev"] and "fs" not in base)
                 if w.status != "play" and not self.ended:
                     self.ended = True
                     stats = {
@@ -296,7 +316,7 @@ class Hub:
             profile = clean_profile(m.get("pf"))
             if t == "create":
                 if len(self.rooms) >= C.MAX_ROOMS:
-                    c.send({"t": "err", "msg": "Sunucu şu an dolu, biraz sonra tekrar dene."})
+                    c.send({"t": "err", "k": "server_full", "msg": "Server is full, try again in a moment."})
                     return
                 room = Room(self, self.make_code(), bool(m.get("pub", True)))
                 self.rooms[room.code] = room
@@ -304,13 +324,13 @@ class Hub:
                 code = str(m.get("code", "")).strip().upper()[:4]
                 room = self.rooms.get(code)
                 if room is None:
-                    c.send({"t": "err", "msg": "Böyle bir oda bulunamadı."})
+                    c.send({"t": "err", "k": "err_not_found", "msg": "Room not found."})
                     return
                 if room.state != "lobby":
-                    c.send({"t": "err", "msg": "Bu odada oyun başlamış."})
+                    c.send({"t": "err", "k": "err_started", "msg": "That mission already started."})
                     return
                 if len(room.players) >= C.MAX_PLAYERS:
-                    c.send({"t": "err", "msg": f"Oda dolu ({C.MAX_PLAYERS}/{C.MAX_PLAYERS})."})
+                    c.send({"t": "err", "k": "err_room_full", "msg": "Room is full."})
                     return
             p = Player(c.id, name, profile, c)
             room.add(p)

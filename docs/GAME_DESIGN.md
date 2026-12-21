@@ -16,46 +16,49 @@ Kronos Robotik fabrikasında bir virüs robotları kontrolden çıkardı. 2–6 
 
 **Son.** Başarırsanız virüs silinir ama kaynağın dışarıdan olduğu ortaya çıkar (devam hikayesi için kanca). Hepiniz düşerseniz telsiz kesilir.
 
-## 3. Oynanış döngüsü
+## 3. Oynanış döngüsü (v2: 3 katlı fabrika)
 
-1. Lobi: oda kur/katıl, karakter özelleştir, herkes hazır olunca kaptan başlatır
-2. Brifing (7 sn), robotlar hareketsiz
-3. Fabrikayı keşfet, sigortaları bul (haritada 3 farklı köşe), jeneratöre getir
-4. Geçit açılınca kontrol odasına git, terminali tut, dalgalara karşı koru
-5. Kazan ya da hepiniz düşünce kaybet. Sonuç ekranı, 25 sn sonra otomatik lobiye dönüş
+1. Lobi: oda kur/katıl, karakter özelleştir. Kaptan dil (EN/TR), küfürlü konuşma ve zorluğu seçer
+2. Brifing (8 sn), robotlar hareketsiz. Hedef: bodrumda dolaplardan **el fenerini** bul
+3. **B1 Bodrum:** 3 sigorta (dolap, depo sandığı, yerde) → motor odasındaki jeneratör. Enerji gelir, alarm çalar, elektrik kapısı ve asansör açılır
+4. **1. kat:** kafeterya sandığından kırmızı kart → güvenlik ofisi → konsolu 14 sn basılı tut (kilitlenme kalkar, robotlar gelir) → mavi kart
+5. **2. kat:** mavi kartla sunucu odası → kill switch indir (25 sn tut) → silme anahtarı düşer → kontrol odası terminaline tak ve 35 sn tut. Terminali korurken dalgalar gelir
+6. Kazan ya da hepiniz düşünce kaybet. Sonuç ekranı, 25 sn sonra lobiye dönüş. Süre ~25-40 dk (tek başına daha uzun)
 
 ## 4. Korku tasarımı
 
-- Çok karanlık sahne, sadece el feneri ve bozuk tavan lambaları. Fener ışığı robotları çeker (görüş mesafesi 1.8 kat)
-- Koşmak gürültü yapar (duyulma mesafesi artar). Silah sesi 30 m içindeki robotları çeker
-- Mermi kıt (12'lik şarjör, 24 yedek, haritada 7 cephane kutusu)
-- Kalp atışı: yakında robot varsa hızlanır. Ortam sesleri, uzaktan metal gürültüleri
-- Uzaktan gelen "alert" sesi, havalandırmadan çıkan robot dalgaları
+- Enerji gelmeden tavan lambaları sönük, yalnızca kırmızı acil ışıklar. Ekranın **kenarları karanlık**, merkez (fener) aydınlık
+- El feneri ayrı ekipman, pili ~7 dk. Pil bulunup Q ile doldurulur; pil azalınca titrer
+- Suda koşmak/yürümek şapırtı yapar, robotlar 3 oda öteden duyar
+- Cesetler ve kan gölleri, yerde uyuyan (dormant) robotlar yaklaşınca uyanır, dolap tuzakları (jumpscare), ışık kesilmeleri, ani gürültüler, "ambush" ve Prototip bölgeleri
+- Mermi kıt. Kalp atışı yakın robotla hızlanır. Zıplayarak atılma saldırısından kaçılır
+- Karakterler birbirleriyle önceden yazılmış sohbetler yapar (tek/iki/üç kişilik) ve olaylara tepki verir ("bark"). Küfür kaptan ayarıyla açılır/kapanır
 
 ## 5. Robotlar
 
-| Tür | Can | Hız (devriye / kovalama) | Hasar | Not |
+| Tür | Can | Devriye / kovalama (m/s) | Hasar | Not |
 |---|---|---|---|---|
-| Gezgin | 3 | 1.6 / 3.0 | 12 | Dengeli |
-| Koşucu | 2 | 2.2 / 5.0 | 8 | Hızlı, geniş görüş |
-| Ağır | 9 | 1.2 / 2.6 | 30 | Yavaş, çok dayanıklı, vurunca neredeyse sersemlemez |
+| Gezgin | 3 | 2.0 / 5.4 | 14 | Atılma saldırısı |
+| Koşucu | 2 | 2.8 / 8.4 | 9 | Koşudan (6.0) hızlı: kaçılamaz, yalnızca zıplayıp vurulur/saklanılır |
+| Ağır | 10 | 1.4 / 4.4 | 32 | Yavaş, dayanıklı |
+| Prototip | 16 | 3.2 / 7.2 | 38 | Uzun, 22 m görüş, 16 m duyma, 12 sn takip, avcı olarak ilerleyen zamanda gelir |
 
-Yapay zekâ: devriye → (görür/duyar) → araştırma → kovalama → saldırı hazırlığı (kısa uyarı) → vuruş. Hedefi 4 sn görmezse son bilinen konuma gider. A* ile ızgarada yol bulur.
+Durumlar: devriye, araştırma, kovalama, atılma hazırlığı, sersem, uyuyan, uyanıyor. A* yol bulma, kapıları açabilir (kilitli kapıları açamaz). Zorluk: hız, sayı, hasar ve avcı gecikmesi çarpanları.
 
 ## 6. Oyuncu
 
-- 100 can, 0'a düşünce "yere düşer" (45 sn). Arkadaşı E'ye 3 sn basılı tutarak diriltir (40 canla kalkar)
-- 45 sn içinde diriltilmezse kaybedilir ve ekibi izler
-- Taşıdığı sigorta düşünce yere bırakılır
-- EMP tabancası: hitscan, 12'lik şarjör, 1.6 sn şarjör değiştirme
+- 100 can, 0'da "yere düşer" (45 sn), arkadaşı E basılı tutarak diriltir
+- **Enerji:** koşma sürekli, zıplama 10 harcar; bitince 30'a kadar koşamaz
+- **Envanter:** 3 slot (pil, ilk yardım, sigorta, kartlar, silme anahtarı); el feneri ve mühimmat slot kullanmaz
+- EMP tabancası: hitscan, 12'lik şarjör
 
 ## 7. Karakter özelleştirme
 
-Tulum (10 renk), vizör (8), kol bandı (8), kask (Standart, Kukuletalı, Gaz Maskesi, Kubbe), sırt çantası (Yok, Oksijen Tüpü, Telsiz Anteni, Pil Bloğu). Tarayıcıda (localStorage) hatırlanır, lobide değiştirilebilir. Diğer oyuncular seni bu görünümle görür.
+Tulum (10 renk), vizör (8), kol bandı (8), kask (4), sırt çantası (4). Tarayıcıda hatırlanır.
 
 ## 8. Harita
 
-36×26 hücrelik (her hücre 4 m) tek kat: Yükleme rampası (başlangıç) → Bakım koridoru → Montaj salonu → Merkez salon (jeneratör) → Fırın, Depo → Ön salon → (kapı) → Kontrol odası (terminal). `game/mapdata.py` içinde ızgara olarak tanımlı, sunucu ve istemci aynı veriyi kullanır. Yeni oda eklemek için `ROOMS` ve nesne listelerini düzenlemek yeterli.
+Her kat 40×28 hücre (hücre 4 m), `game/levels.py` içinde tanımlı; sunucu ve istemci aynı veriyi kullanır. Ortak asansör hücresi (16,2). Yönlendirme: oda tabelaları, mini harita ve **M** ile 3 katlı büyük harita, hedef nabız işareti, üstte kat/oda adı.
 
 ## 9. Teknik mimari
 
@@ -67,7 +70,7 @@ Tulum (10 renk), vizör (8), kol bandı (8), kask (Standart, Kukuletalı, Gaz Ma
 
 ## 10. Sonraki adımlar
 
-- Yeni bölümler (soğutma tesisi, yeraltı) ve ilerleme hikayesi (N.K. kim?)
+- Yeni bölümler ve ilerleme hikayesi (N.K. kim?), gerçek ses kaydı ile seslendirme
 - Yeni robot türleri (tırmanan, ışığı söndüren, patlayıcı)
 - Kalıcı ilerleme: hesap, açılan kask/tulum, görev istatistikleri (veritabanı gerekir)
 - Mobil kontroller, kontrol ayarları (hassasiyet, ters Y)

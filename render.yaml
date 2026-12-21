@@ -11,4 +11,4 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: MIN_PLAYERS
-        value: "2"
+        value: "1"

@@ -12,6 +12,10 @@ export class Sound {
     this.beatT = 0;
     this.stepT = 0;
     this.nodes = [];
+    this.voices = true;
+    this.lang = "en";
+    this.tts = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
+    this.voiceCache = {};
   }
 
   // Tarayıcılar sesi yalnızca kullanıcı tıkladıktan sonra açar.
@@ -223,5 +227,95 @@ export class Sound {
       }
       this.nodes = [];
     }
+  }
+
+  // ---- yeni sesler
+  splash(vol = 1, pan = 0) {
+    this.burst({ dur: 0.22, f: 1800, f2: 500, q: 0.8, type: "bandpass", gain: 0.3, vol, pan });
+    this.tone({ type: "sine", f: 300, f2: 120, dur: 0.12, gain: 0.08, vol, pan });
+  }
+  door(vol = 1, pan = 0) {
+    this.tone({ type: "sawtooth", f: 70, f2: 45, dur: 0.7, gain: 0.25, vol, pan });
+    this.burst({ dur: 0.6, f: 500, f2: 200, q: 2, gain: 0.25, vol, pan });
+    this.burst({ dur: 0.08, f: 2500, type: "highpass", gain: 0.3, delay: 0.62, vol, pan });
+  }
+  locker(vol = 1, pan = 0) {
+    this.burst({ dur: 0.1, f: 1800, type: "bandpass", q: 3, gain: 0.4, vol, pan });
+    this.tone({ type: "square", f: 160, f2: 90, dur: 0.18, gain: 0.15, delay: 0.04, vol, pan });
+  }
+  lift(arrive) {
+    if (arrive) {
+      this.tone({ type: "sine", f: 880, dur: 0.5, gain: 0.2 });
+      this.tone({ type: "sine", f: 660, dur: 0.6, gain: 0.15, delay: 0.35 });
+    } else {
+      this.tone({ type: "sawtooth", f: 55, f2: 70, dur: 3.4, gain: 0.2, attack: 0.4 });
+      this.burst({ dur: 3.4, f: 200, q: 1, gain: 0.12 });
+    }
+  }
+  sting() {
+    this.tone({ type: "sawtooth", f: 90, f2: 60, dur: 1.4, gain: 0.35, attack: 0.02 });
+    this.tone({ type: "square", f: 380, f2: 90, dur: 0.9, gain: 0.12 });
+    this.burst({ dur: 0.7, f: 6000, f2: 300, gain: 0.25 });
+  }
+  jumpscare() {
+    this.burst({ dur: 0.9, f: 7000, f2: 200, q: 0.7, gain: 0.9 });
+    this.tone({ type: "sawtooth", f: 900, f2: 120, dur: 0.8, gain: 0.6 });
+    this.tone({ type: "square", f: 233, f2: 80, dur: 1.0, gain: 0.45 });
+    this.tone({ type: "sine", f: 50, f2: 30, dur: 1.4, gain: 0.8 });
+  }
+  bang(vol = 1, pan = 0) {
+    this.burst({ dur: 0.3, f: 900, f2: 60, gain: 0.9, vol, pan });
+    this.tone({ type: "sine", f: 90, f2: 30, dur: 0.4, gain: 0.7, vol, pan });
+  }
+  lights() {
+    for (let i = 0; i < 4; i++) this.burst({ dur: 0.05, f: 3000, type: "highpass", gain: 0.3, delay: i * 0.12 });
+    this.tone({ type: "sine", f: 120, f2: 60, dur: 0.6, gain: 0.3, delay: 0.5 });
+  }
+  powerup() {
+    this.tone({ type: "sawtooth", f: 40, f2: 220, dur: 2.0, gain: 0.3, attack: 0.3 });
+    this.burst({ dur: 1.6, f: 300, f2: 2500, q: 2, gain: 0.25 });
+  }
+  battery() {
+    this.tone({ type: "triangle", f: 400, f2: 900, dur: 0.25, gain: 0.2 });
+    this.burst({ dur: 0.08, f: 2500, type: "highpass", gain: 0.25 });
+  }
+  heal() {
+    [0, 0.12, 0.24].forEach((d, i) => this.tone({ type: "sine", f: [440, 554, 659][i], dur: 0.3, gain: 0.15, delay: d }));
+  }
+  jump() { this.burst({ dur: 0.06, f: 500, gain: 0.12 }); }
+  land(wet) { this.burst({ dur: 0.1, f: wet ? 1400 : 300, gain: wet ? 0.3 : 0.25 }); }
+  dodge() { this.burst({ dur: 0.2, f: 300, f2: 1800, gain: 0.3 }); }
+  hold(on) {
+    if (on && !this._holdNode) {
+      this._holdNode = setInterval(() => this.tone({ type: "square", f: 300 + Math.random() * 400, dur: 0.05, gain: 0.05 }), 90);
+    } else if (!on && this._holdNode) {
+      clearInterval(this._holdNode);
+      this._holdNode = null;
+    }
+  }
+
+  // ---- konuşma sentezi (tarayıcının kendi sesi). Her oyuncu için farklı perde.
+  setSpeech(on, lang) {
+    this.voices = !!on;
+    if (lang) this.lang = lang;
+    if (!on && this.tts) try { this.tts.cancel(); } catch (e) { /* */ }
+  }
+  speak(text, id = 0, vol = 1) {
+    if (!this.voices || !this.tts || !text || vol < 0.05) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      const want = this.lang === "tr" ? "tr" : "en";
+      u.lang = want === "tr" ? "tr-TR" : "en-US";
+      if (!this.voiceCache[want]) {
+        const all = this.tts.getVoices ? this.tts.getVoices() : [];
+        this.voiceCache[want] = all.filter((v) => (v.lang || "").toLowerCase().startsWith(want));
+      }
+      const vs = this.voiceCache[want];
+      if (vs && vs.length) u.voice = vs[Math.abs(id) % vs.length];
+      u.pitch = [1.0, 0.7, 1.35, 0.85, 1.2, 0.6][Math.abs(id) % 6];
+      u.rate = 1.05 + (Math.abs(id) % 3) * 0.05;
+      u.volume = Math.min(1, vol) * this.vol;
+      this.tts.speak(u);
+    } catch (e) { /* ses yoksa sessizce geç */ }
   }
 }

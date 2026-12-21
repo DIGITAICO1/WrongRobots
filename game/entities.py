@@ -9,6 +9,11 @@ NAME_RE = re.compile(r"[^\w\-. çğıöşüÇĞİÖŞÜ]", re.UNICODE)
 # Karakter özelleştirme: istemci renk paletlerini tutar, sunucu sadece indeks aralığını doğrular.
 PROFILE_LIMITS = {"suit": 10, "visor": 8, "helmet": 4, "pack": 4, "patch": 8}
 
+# Eşya kodları (istemciyle paylaşılır)
+ICODE = {None: 0, "flashlight": 1, "battery": 2, "medkit": 3, "fuse": 4, "card_a": 5, "card_b": 6,
+         "wipekey": 7, "ammo": 8}
+ICODE_REV = {v: k for k, v in ICODE.items()}
+
 
 def num(v, default=0.0, lo=-1e9, hi=1e9):
     """Güvenli sayı dönüşümü (NaN/inf/yanlış tür gelirse varsayılanı döndürür)."""
@@ -49,24 +54,38 @@ class Player:
     def reset(self):
         self.x = 0.0
         self.z = 0.0
+        self.y = 0.0
+        self.lv = 0
         self.ry = 0.0
         self.pitch = 0.0
         self.fl = False
         self.sprint = False
+        self.moving = False
+        self.water = False
         self.hp = C.MAX_HP
         self.state = "alive"      # alive | down | dead
         self.down_t = 0.0
         self.ammo = C.MAG_SIZE
         self.res = C.START_RESERVE
-        self.carry = -1
+        self.inv = [None] * C.INV_SLOTS
+        self.sel = 0
+        self.has_light = False
+        self.bat = 100.0
+        self.trav = 0.0
+        self.trav_to = 0
         self.reload_t = 0.0
         self.fire_cd = 0.0
         self.hold = False
         self.revive = 0.0
         self.last_inp = time.monotonic()
         self.fix = False
+        self.focus = None
+        self.bark_t = 0.0
         self.kills = 0
         self.revives = 0
+
+    def hand_code(self):
+        return ICODE.get(self.inv[self.sel], 0)
 
     def lobby_dict(self):
         return {"id": self.id, "name": self.name, "pf": self.profile, "rd": self.ready}

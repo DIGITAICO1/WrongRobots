@@ -1,110 +1,146 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WrongRobots</title>
-<meta name="description" content="Virüslü robot fabrikasını temizle. 6 kişilik çok oyunculu korku oyunu.">
+<meta name="description" content="Clear the virus-infected robot factory. A 6-player co-op horror game.">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div id="boot-status">Yükleniyor…</div>
+<div id="boot-status">Loading…</div>
 <div id="conn" class="hidden"></div>
 <div id="toast"></div>
 
-<!-- ============ MENÜ / LOBİ ============ -->
+<!-- ============ MENU / LOBBY ============ -->
 <main id="front">
   <header class="logo">
     <div class="hazard"></div>
-    <h1>WRONG<span>ROBOTS</span></h1>
-    <div class="sub">KRONOS ROBOTİK · TEMİZLİK GÖREVİ</div>
+    <div class="logo-row">
+      <h1>WRONG<span>ROBOTS</span></h1>
+      <div class="uilang" title="Interface language"><button id="ul-en" class="opt">EN</button><button id="ul-tr" class="opt">TR</button></div>
+    </div>
+    <div class="sub">KRONOS ROBOTICS · CLEANUP MISSION</div>
   </header>
 
   <div class="cols">
     <section class="panel" id="customize">
-      <h2>Karakterin</h2>
+      <h2 data-i18n="ui.your_char">Your character</h2>
       <canvas id="preview" width="560" height="680"></canvas>
-      <label class="field">Takma ad
-        <input id="name" maxlength="14" placeholder="Ekip üyesi" autocomplete="off">
+      <label class="field"><span data-i18n="ui.nickname">Nickname</span>
+        <input id="name" maxlength="14" data-i18n-ph="ui.nick_ph" autocomplete="off">
       </label>
-      <div class="group"><span>Tulum</span><div id="sw-suit" class="swatches"></div></div>
-      <div class="group"><span>Vizör</span><div id="sw-visor" class="swatches"></div></div>
-      <div class="group"><span>Kol bandı</span><div id="sw-patch" class="swatches"></div></div>
-      <div class="group"><span>Kask</span><div id="op-helmet" class="opts"></div></div>
-      <div class="group"><span>Sırt çantası</span><div id="op-pack" class="opts"></div></div>
+      <div class="group"><span data-i18n="ui.suit">Suit</span><div id="sw-suit" class="swatches"></div></div>
+      <div class="group"><span data-i18n="ui.visor">Visor</span><div id="sw-visor" class="swatches"></div></div>
+      <div class="group"><span data-i18n="ui.armband">Armband</span><div id="sw-patch" class="swatches"></div></div>
+      <div class="group"><span data-i18n="ui.helmet">Helmet</span><div id="op-helmet" class="opts"></div></div>
+      <div class="group"><span data-i18n="ui.pack">Backpack</span><div id="op-pack" class="opts"></div></div>
     </section>
 
     <section class="right">
-      <!-- MENÜ -->
+      <!-- MENU -->
       <div id="menu" class="panel">
         <div id="intro" class="intro"></div>
         <div class="row">
-          <button id="btn-create" class="btn primary" disabled>Oda kur</button>
-          <label class="check"><input type="checkbox" id="pub" checked> Herkese açık</label>
+          <button id="btn-create" class="btn primary" disabled data-i18n="ui.create">Create room</button>
+          <label class="check"><input type="checkbox" id="pub" checked> <span data-i18n="ui.pub">Public</span></label>
         </div>
         <div class="row">
-          <input id="code-in" placeholder="ODA KODU" maxlength="4" autocomplete="off" spellcheck="false">
-          <button id="btn-join" class="btn" disabled>Katıl</button>
+          <input id="code-in" data-i18n-ph="ui.code_ph" maxlength="4" autocomplete="off" spellcheck="false">
+          <button id="btn-join" class="btn" disabled data-i18n="ui.join">Join</button>
         </div>
         <div id="menu-err" class="err"></div>
-        <div class="rooms-head"><h3>Açık odalar</h3><button id="btn-refresh" class="btn small" disabled>Yenile</button></div>
-        <div id="room-list" class="room-list"><div class="empty">Sunucuya bağlanılıyor…</div></div>
-        <div class="controls">
-          <b>Kontroller</b> WASD yürü · Shift koş · Fare nişan · Sol tık ateş · R şarjör · F fener · E etkileşim (diriltme/terminal için basılı tut) · Enter sohbet
-        </div>
+        <div class="rooms-head"><h3 data-i18n="ui.open_rooms">Open rooms</h3><button id="btn-refresh" class="btn small" disabled data-i18n="ui.refresh">Refresh</button></div>
+        <div id="room-list" class="room-list"><div class="empty" data-i18n="ui.connecting_list">Connecting…</div></div>
+        <div class="controls"><b data-i18n="ui.controls_title">Controls</b><span data-i18n="ui.controls"></span></div>
       </div>
 
-      <!-- LOBİ -->
+      <!-- LOBBY -->
       <div id="lobby" class="panel hidden">
         <div class="lobby-top">
           <div>
-            <div class="small-label">ODA KODU</div>
+            <div class="small-label" data-i18n="ui.room_code">ROOM CODE</div>
             <div id="lobby-code" class="big-code">----</div>
           </div>
-          <button id="btn-copy" class="btn small">Davet bağlantısı</button>
+          <button id="btn-copy" class="btn small" data-i18n="ui.invite">Invite link</button>
         </div>
         <ul id="lobby-players" class="slots"></ul>
+
+        <div id="settings" class="settings">
+          <h3 data-i18n="ui.settings">Mission settings</h3>
+          <div class="srow2"><span data-i18n="ui.language">Language</span>
+            <div class="opts" id="set-lang"><button class="opt" data-v="en">English</button><button class="opt" data-v="tr">Türkçe</button></div></div>
+          <div class="srow2"><span data-i18n="ui.mature">Mature language</span>
+            <div class="opts" id="set-mature"><button class="opt" data-v="1" data-i18n="ui.on">On</button><button class="opt" data-v="0" data-i18n="ui.off">Off</button></div></div>
+          <div class="srow2"><span data-i18n="ui.difficulty">Difficulty</span>
+            <div class="opts" id="set-diff"><button class="opt" data-v="0" data-i18n="ui.diff0">Easy</button><button class="opt" data-v="1" data-i18n="ui.diff1">Normal</button><button class="opt" data-v="2" data-i18n="ui.diff2">Nightmare</button></div></div>
+          <label class="check voices"><input type="checkbox" id="voices" checked> <span data-i18n="ui.voices">Voice lines</span></label>
+        </div>
+
         <div id="lobby-info" class="info"></div>
         <div class="row">
-          <button id="btn-ready" class="btn primary">Hazırım</button>
-          <button id="btn-start" class="btn primary hidden" disabled>Görevi başlat</button>
-          <button id="btn-leave" class="btn">Odadan çık</button>
+          <button id="btn-ready" class="btn primary" data-i18n="ui.ready">I'm ready</button>
+          <button id="btn-start" class="btn primary hidden" disabled data-i18n="ui.start">Start mission</button>
+          <button id="btn-leave" class="btn" data-i18n="ui.leave">Leave room</button>
         </div>
-        <label class="vol">Ses <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+        <label class="vol"><span data-i18n="ui.volume">Volume</span> <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
       </div>
     </section>
   </div>
 </main>
 
-<!-- ============ OYUN ============ -->
+<!-- ============ GAME ============ -->
 <div id="game" class="hidden">
   <canvas id="view"></canvas>
   <div id="vignette"></div>
+  <div id="vignette2"></div>
   <div id="tint"></div>
+  <div id="flashfx"></div>
   <div id="cross"><i></i></div>
 
   <div id="objective"></div>
+  <div id="levelbadge"></div>
   <div id="mates"></div>
   <canvas id="minimap"></canvas>
-  <div id="radio" class="hidden"><b>TELSİZ</b><span id="radio-text"></span></div>
+  <div id="radio" class="hidden"><b>RADIO</b><span id="radio-text"></span></div>
+  <div id="subs"></div>
   <div id="banner" class="hidden"></div>
   <div id="prompt" class="hidden"></div>
   <div id="spec" class="hidden"></div>
-  <div id="carry" class="hidden">▮ SİGORTA</div>
-  <div id="tbar" class="hidden"><div id="tbar-fill"></div><span>VİRÜS SİLİNİYOR</span></div>
+  <div id="tbar" class="hidden"><div id="tbar-fill"></div><span id="tbar-text"></span></div>
 
   <div id="hud-bl">
     <div class="hp"><div id="hp-fill"></div><span id="hp-text">100</span></div>
+    <div class="stam"><div id="st-fill"></div><span id="st-text"></span></div>
+    <div id="batt" class="batt hidden"><div id="bat-fill"></div><span id="bat-text"></span></div>
   </div>
-  <div id="hud-br"><span class="lbl">EMP</span><span id="ammo">12 / 24</span></div>
+  <div id="inv"></div>
+  <div id="hud-br"><span class="lbl" id="ammo-lbl">EMP</span><span id="ammo">12 / 24</span></div>
 
   <div id="down" class="hidden">
-    <h2>YERE DÜŞTÜN</h2>
-    <p>Arkadaşların seni diriltebilir. <b id="down-t">45</b> saniyen var.</p>
+    <h2 id="down-title"></h2>
+    <p id="down-text"></p>
     <div class="bar"><div id="down-bar"></div></div>
   </div>
 
-  <div id="note" class="hidden"><h3 id="note-title"></h3><p id="note-text"></p></div>
+  <div id="note" class="hidden"><h3 id="note-title"></h3><p id="note-text"></p><div id="note-close"></div></div>
+
+  <div id="lift" class="hidden">
+    <div class="card">
+      <h2 id="lift-title"></h2>
+      <div id="lift-btns"></div>
+      <div id="lift-hint"></div>
+    </div>
+  </div>
+  <div id="travel" class="hidden"><div id="travel-text"></div></div>
+
+  <div id="bigmap" class="hidden">
+    <div class="card">
+      <h2 id="bigmap-title"></h2>
+      <canvas id="bigmap-cv"></canvas>
+      <div id="bigmap-hint"></div>
+    </div>
+  </div>
 
   <div id="brief" class="hidden">
     <div class="card">
@@ -116,7 +152,7 @@
 
   <div id="pause" class="hidden">
     <div class="card">
-      <h2>Oyuna dönmek için tıkla</h2>
+      <h2 id="pause-title"></h2>
       <p id="hint"></p>
     </div>
   </div>
@@ -128,16 +164,16 @@
       <div id="end-stats"></div>
       <div id="end-sum"></div>
       <div id="end-timer"></div>
-      <button id="btn-tolobby" class="btn primary hidden">Lobiye dön</button>
+      <button id="btn-tolobby" class="btn primary hidden"></button>
     </div>
   </div>
 </div>
 
-<!-- ============ SOHBET ============ -->
+<!-- ============ CHAT ============ -->
 <div id="chat">
   <div id="chatlog"></div>
-  <input id="chatin" class="hidden" maxlength="120" placeholder="Mesaj yaz, Enter ile gönder" autocomplete="off">
-  <input id="chatin-l" maxlength="120" placeholder="Sohbet" autocomplete="off">
+  <input id="chatin" class="hidden" maxlength="120" autocomplete="off">
+  <input id="chatin-l" maxlength="120" data-i18n-ph="ui.chat_ph" autocomplete="off">
 </div>
 
 <script type="module" src="/static/js/boot.js"></script>
