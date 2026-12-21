@@ -2,7 +2,7 @@
 import heapq
 import math
 
-from .levels import CS, STATIC_SOLID, W as LW, H as LH
+from .levels import CS, STATIC_SOLID, W as LW, H as LH, cont_box
 
 
 class GameMap:
@@ -16,6 +16,7 @@ class GameMap:
         self.door_at = {}
         self.puddles = set(level["puddle_cells"])
         self.floor_cells = []
+        self.boxes = [cont_box(self.rows, c[0], c[1], c[2]) for c in level.get("conts", [])]
         for cz, row in enumerate(self.rows):
             for cx, ch in enumerate(row):
                 i = cz * self.W + cx
@@ -59,6 +60,11 @@ class GameMap:
             for cx in range(x0, x1 + 1):
                 if self.is_solid(cx, cz):
                     return True
+        for (bx0, bz0, bx1, bz1) in self.boxes:
+            qx = min(max(x, bx0), bx1)
+            qz = min(max(z, bz0), bz1)
+            if (x - qx) ** 2 + (z - qz) ** 2 < r * r:
+                return True
         return False
 
     def slide(self, x, z, dx, dz, r):

@@ -1155,6 +1155,7 @@ class Game {
   handleEvents(events) {
     for (const ev of events) {
       const k = ev[0];
+      if (this.ended && k !== "win" && k !== "lose") continue;
       const me = ev[1] === this.myId;
       if (k === "go") {
         this.went = true;
@@ -1506,8 +1507,8 @@ class Game {
       }
     } else this.stepT = 0;
     const threat = nearest < 14 ? (1 - nearest / 14) * (nearestState >= 1 ? 1 : 0.55) : 0;
-    snd.heartbeat(dt, this.st === 0 && this.went ? threat : 0);
-    snd.hold(this.holdE && this.fo && this.fo[0] === 2);
+    snd.heartbeat(dt, this.st === 0 && this.went && !this.ended ? threat : 0);
+    snd.hold(!this.ended && this.holdE && this.fo && this.fo[0] === 2);
 
     // HUD
     this.radioT = Math.max(0, this.radioT - dt);
@@ -1615,6 +1616,9 @@ class Game {
     this.ended = true;
     this.firing = false;
     this.setHold(false);
+    for (const id of this.timers) clearTimeout(id);   // bekleyen replik/altyazıları iptal et
+    this.timers = [];
+    snd.stopAll();
     this.closeNote(); this.closeLift();
     this.mapOpen = false;
     $("bigmap").classList.add("hidden");

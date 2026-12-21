@@ -152,11 +152,19 @@ export class Sound {
   down() {
     this.tone({ type: "sine", f: 140, f2: 30, dur: 1.2, gain: 0.7 });
   }
+  // Oyun sonu müzikleri: yumuşak sinüs akorları (sert testere dalgası yok), kısa ve kendiliğinden biter.
   win() {
-    [0, 0.25, 0.5, 0.9].forEach((d, i) => this.tone({ type: "triangle", f: [392, 523, 659, 784][i], dur: 0.6, gain: 0.25, delay: d }));
+    [0, 0.35, 0.7].forEach((d, i) => this.tone({ type: "sine", f: [392, 494, 587][i], dur: 1.6, gain: 0.14, delay: d, attack: 0.05 }));
   }
   lose() {
-    [0, 0.5, 1.0].forEach((d, i) => this.tone({ type: "sawtooth", f: [196, 156, 98][i], dur: 1.2, gain: 0.25, delay: d }));
+    [0, 0.5].forEach((d, i) => this.tone({ type: "sine", f: [110, 82][i], dur: 2.4, gain: 0.22, delay: d, attack: 0.1 }));
+  }
+  // Tüm sürekli sesleri kes: ortam, kalp atışı, basılı tutma, konuşma kuyruğu
+  stopAll() {
+    this.ambient(false);
+    this.hold(false);
+    this.beatT = 0;
+    if (this.tts) try { this.tts.cancel(); } catch (e) { /* */ }
   }
 
   // Yakındaki robot varsa kalp atışı. intensity 0..1
@@ -323,6 +331,7 @@ export class Sound {
   speak(text, id = 0, vol = 1) {
     if (!this.voices || !this.tts || !text || vol < 0.05) return;
     try {
+      if (this.tts.pending && this.tts.speaking) return;   // kuyrukta zaten bekleyen varsa biriktirme (takılan ses sorununu önler)
       const u = new SpeechSynthesisUtterance(text);
       const want = this.lang === "tr" ? "tr" : "en";
       u.lang = want === "tr" ? "tr-TR" : "en-US";

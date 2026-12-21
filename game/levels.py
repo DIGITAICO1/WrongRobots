@@ -14,7 +14,7 @@ CS = 4.0
 WALL_H = 3.6
 LIFT = (16, 2)
 
-STATIC_SOLID = set("#xMrpcT")
+STATIC_SOLID = set("#xMrpT")   # dolap/sandık hücreleri katı değil: yalnızca küçük bir kutu çarpar (cont_box)
 DOOR_CHARS = set("dkg")
 
 # eşya türleri
@@ -207,3 +207,35 @@ def build_levels():
 
 
 NUM_NOTES = 9
+
+
+# ---- dolap / sandık çarpışma kutusu (istemci shared.js ile birebir aynı hesap)
+CONT_DIMS = {"locker": (3.2, 0.95, 0.45), "chest": (2.2, 1.2, 0.75)}   # duvar boyu, derinlik, duvara uzaklık payı
+
+
+def open_side(rows, cx, cz):
+    """Hücrenin açık (yürünebilir) tarafına bakan birim yön."""
+    def floor(x, z):
+        return 0 <= z < len(rows) and 0 <= x < len(rows[0]) and rows[z][x] in ".L"
+    best, bs = (0, 1), -1.0
+    for dx, dz in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        sc = 0.0
+        if floor(cx + dx, cz + dz):
+            sc += 2
+        if floor(cx + 2 * dx, cz + 2 * dz):
+            sc += 1
+        if not floor(cx - dx, cz - dz):
+            sc += 1.5
+        if sc > bs:
+            bs, best = sc, (dx, dz)
+    return best
+
+
+def cont_box(rows, cx, cz, kind):
+    """(x0, z0, x1, z1) dünya koordinatlarında kutu; duvara yaslı."""
+    length, depth, pad = CONT_DIMS.get(kind, CONT_DIMS["chest"])
+    fx, fz = open_side(rows, cx, cz)
+    mx = (cx + 0.5) * CS - fx * (CS / 2 - pad)
+    mz = (cz + 0.5) * CS - fz * (CS / 2 - pad)
+    hx, hz = (length / 2, depth / 2) if fz != 0 else (depth / 2, length / 2)
+    return (mx - hx, mz - hz, mx + hx, mz + hz)
