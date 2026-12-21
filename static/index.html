@@ -5,28 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WrongRobots</title>
 <meta name="description" content="Clear the virus-infected robot factory. A 6-player co-op horror game.">
+<meta name="theme-color" content="#05080c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div id="boot-status">Loading…</div>
+<div id="boot-status"><div class="spin"></div><span>Loading…</span></div>
+
+<!-- ============ AÇILIŞ (boot) ============ -->
+<div id="bs" class="hidden">
+  <canvas id="bs-bg"></canvas>
+  <div class="bs-frame">
+    <div class="bs-top"><span class="dot"></span><span id="bs-sys">KRONOS ROBOTICS</span>
+      <div class="uilang"><button id="in-en" class="opt">EN</button><button id="in-tr" class="opt">TR</button></div></div>
+    <div class="bs-logo"><span class="a">WRONG</span><span class="b">ROBOTS</span></div>
+    <div id="bs-term"></div>
+    <div class="bs-barwrap"><div id="bs-bar"></div></div>
+    <button id="bs-go" class="hidden"><span data-i18n="intro.press">CLICK OR PRESS ANY KEY TO ENTER</span><small data-i18n="intro.fs">Fullscreen starts automatically</small></button>
+  </div>
+  <div class="bs-flash"></div>
+</div>
 <div id="conn" class="hidden"></div>
 <div id="toast"></div>
 
 <!-- ============ MENU / LOBBY ============ -->
 <main id="front">
+  <canvas id="front-bg"></canvas>
+  <div class="scanbeam"></div>
   <header class="logo">
     <div class="hazard"></div>
     <div class="logo-row">
       <h1>WRONG<span>ROBOTS</span></h1>
-      <div class="uilang" title="Interface language"><button id="ul-en" class="opt">EN</button><button id="ul-tr" class="opt">TR</button></div>
+      <div class="tools">
+        <span class="link" id="linkstat"><i></i><span data-i18n="ui.linked">SECURE LINK</span></span>
+        <button id="btn-install" class="opt hidden" data-i18n="ui.install">Install app</button>
+        <button class="opt fsbtn" data-fs title="Fullscreen">⛶</button>
+        <div class="uilang" title="Interface language"><button id="ul-en" class="opt">EN</button><button id="ul-tr" class="opt">TR</button></div>
+      </div>
     </div>
-    <div class="sub">KRONOS ROBOTICS · CLEANUP MISSION</div>
+    <div class="sub">KRONOS ROBOTICS <b>//</b> <span data-i18n="ui.subtitle">CLEANUP MISSION</span></div>
   </header>
 
   <div class="cols">
     <section class="panel" id="customize">
       <h2 data-i18n="ui.your_char">Your character</h2>
-      <canvas id="preview" width="560" height="680"></canvas>
+      <div class="holo"><div class="ring"></div><div class="ring r2"></div><canvas id="preview" width="560" height="680"></canvas><div class="holoscan"></div></div>
       <label class="field"><span data-i18n="ui.nickname">Nickname</span>
         <input id="name" maxlength="14" data-i18n-ph="ui.nick_ph" autocomplete="off">
       </label>
@@ -160,6 +188,7 @@
     <div class="card">
       <h2 id="pause-title"></h2>
       <p id="hint"></p>
+      <button class="opt fsbtn big" data-fs title="Fullscreen">⛶</button>
     </div>
   </div>
 

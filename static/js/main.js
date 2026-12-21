@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { Net } from "./net.js";
 import { Sound } from "./audio.js";
+import { runIntro, initChrome, makeBackdrop, goFullscreen } from "./fx.js";
 import { CS, EYE, WALK, SPRINT, PLAYER_R, GRAVITY, JUMP_V, clamp, lerp, lerpAngle } from "./shared.js";
 import {
   createAvatar, animateAvatar, makeNameTag, createRobot, animateRobot, robotHit, robotDeathPose,
@@ -56,6 +57,7 @@ function addChat(name, text, system = false) {
 
 function show(screen) {
   S.screen = screen;
+  if (S.bg) { if (screen === "game") S.bg.stop(); else S.bg.start(); }
   $("front").classList.toggle("hidden", screen === "game");
   $("menu").classList.toggle("hidden", screen !== "menu");
   $("lobby").classList.toggle("hidden", screen !== "lobby");
@@ -106,6 +108,8 @@ function refreshTexts() {
   renderRooms(S.rooms);
   if (S.room) renderLobby();
   $("ul-en").classList.toggle("sel", lang() === "en");
+  $("in-en").classList.toggle("sel", lang() === "en");
+  $("in-tr").classList.toggle("sel", lang() === "tr");
   $("ul-tr").classList.toggle("sel", lang() === "tr");
   $("chatin").placeholder = t("ui.chat_game_ph");
   if (S.fillVoices) S.fillVoices();
@@ -297,9 +301,10 @@ function renderLobby() {
   $("lobby-code").textContent = r.code;
   const list = $("lobby-players");
   list.textContent = "";
+  const prev = S.lobbyIds || new Set();
   for (let i = 0; i < r.max; i++) {
     const p = r.players[i];
-    const li = el("li", p ? "slot" : "slot empty");
+    const li = el("li", p ? (prev.has(p.id) ? "slot" : "slot join") : "slot empty");
     if (p) {
       const chip = el("span", "chip");
       chip.style.background = hex(SUITS[(p.pf.suit | 0) % SUITS.length]);
@@ -315,6 +320,7 @@ function renderLobby() {
   }
   const isHost = r.host === S.myId;
   const me = r.players.find((p) => p.id === S.myId);
+  S.lobbyIds = new Set(r.players.map((p) => p.id));
   $("btn-ready").classList.toggle("hidden", isHost);
   $("btn-ready").textContent = me && me.rd ? t("ui.not_ready") : t("ui.ready");
   $("btn-start").classList.toggle("hidden", !isHost);
@@ -333,6 +339,7 @@ function renderLobby() {
 function leaveRoom() {
   net.send({ t: "leave" });
   S.room = null;
+  S.lobbyIds = null;
   applyLang(S.lang);
   show("menu");
   net.send({ t: "list" });
@@ -569,6 +576,7 @@ class Game {
 
   lock() {
     snd.init();
+    goFullscreen();
     if (this.ended) return;
     const c = $("view");
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ }
@@ -1711,13 +1719,15 @@ function initVoicePicker() {
 // ------------------------------------------------------------------ başlangıç
 function init() {
   S.name = store("wr_name") || "";
-  S.lang = hasLang(store("wr_lang")) ? store("wr_lang") : "en";
+  S.lang = hasLang(store("wr_lang")) ? store("wr_lang") : ((navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en");
   setLang(S.lang);
   $("name").value = S.name;
   S.profile = loadProfile();
   initCustomize();
   refreshTexts();
   wireNet();
+  initChrome();
+  S.bg = makeBackdrop($("front-bg"));
   show("menu");
   setMenuEnabled(false);
   $("voices").checked = store("wr_voices") !== false;
@@ -1733,7 +1743,7 @@ function init() {
     net.send({ t: "ready", v: !(me && me.rd) });
     snd.click();
   });
-  $("btn-start").addEventListener("click", () => net.send({ t: "start" }));
+  $("btn-start").addEventListener("click", () => { goFullscreen(); net.send({ t: "start" }); });
   $("btn-leave").addEventListener("click", leaveRoom);
   $("btn-tolobby").addEventListener("click", () => net.send({ t: "tolobby" }));
   $("btn-copy").addEventListener("click", async () => {
@@ -1745,6 +1755,8 @@ function init() {
   initVoicePicker();
   $("ul-en").addEventListener("click", () => setLocalLang("en"));
   $("ul-tr").addEventListener("click", () => setLocalLang("tr"));
+  $("in-en").addEventListener("click", () => setLocalLang("en"));
+  $("in-tr").addEventListener("click", () => setLocalLang("tr"));
   $("set-lang").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) sendSettings({ lang: b.dataset.v }); });
   $("set-mature").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) sendSettings({ mature: b.dataset.v === "1" }); });
   $("set-diff").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) sendSettings({ diff: Number(b.dataset.v) }); });
@@ -1764,6 +1776,7 @@ function init() {
     $("code-in").value = pendingCode;
   }
   connect();
+  runIntro({ snd }).catch(() => {}).finally(() => document.body.classList.add("entered"));
   window.__wr = { S, get G() { return G; }, net };   // hata ayıklama için
 }
 

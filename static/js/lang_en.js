@@ -1,6 +1,20 @@
 // English text. Dialogue lines can be a string or [clean, mature]: the mature variant is used when the captain enables "Mature language".
 export default {
+  intro: {
+    press: "CLICK OR PRESS ANY KEY TO ENTER", fs: "Fullscreen starts automatically",
+    lines: [
+      "KRONOS ROBOTICS // SECURE UPLINK v4.2",
+      "> authenticating contractor ........ OK",
+      "> scanning facility network ........ 3 FLOORS FOUND",
+      "!! WARNING: unknown process VIRUS.EXE is spreading",
+      "> robot units responding: 8 / 22",
+      "> city hall: cleanup contract signed",
+      "> assembling crew ........ READY",
+    ],
+  },
   ui: {
+    fullscreen: "Fullscreen", exit_fs: "Exit fullscreen", install: "Install app", linked: "SECURE LINK", subtitle: "CLEANUP MISSION",
+    fs_hint: "Tip: press F11 or the ⛶ button for fullscreen",
     your_char: "Your character", nickname: "Nickname", nick_ph: "Crew member", suit: "Suit", visor: "Visor",
     armband: "Armband", helmet: "Helmet", pack: "Backpack",
     create: "Create room", pub: "Public", code_ph: "ROOM CODE", join: "Join", open_rooms: "Open rooms",

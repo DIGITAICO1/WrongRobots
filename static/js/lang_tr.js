@@ -1,6 +1,20 @@
 // Türkçe metinler. Yapı lang_en.js ile birebir aynı olmalı (konuşma ve not sayıları dahil).
 export default {
+  intro: {
+    press: "GİRMEK İÇİN TIKLA YA DA BİR TUŞA BAS", fs: "Tam ekran otomatik açılır",
+    lines: [
+      "KRONOS ROBOTİK // GÜVENLİ BAĞLANTI v4.2",
+      "> müteahhit doğrulanıyor ........ OK",
+      "> tesis ağı taranıyor ........ 3 KAT BULUNDU",
+      "!! UYARI: bilinmeyen süreç VIRUS.EXE yayılıyor",
+      "> yanıt veren robot: 8 / 22",
+      "> belediye: temizlik sözleşmesi imzalandı",
+      "> ekip toplanıyor ........ HAZIR",
+    ],
+  },
   ui: {
+    fullscreen: "Tam ekran", exit_fs: "Tam ekrandan çık", install: "Uygulamayı yükle", linked: "GÜVENLİ BAĞLANTI", subtitle: "TEMİZLİK GÖREVİ",
+    fs_hint: "İpucu: tam ekran için F11 ya da ⛶ düğmesi",
     your_char: "Karakterin", nickname: "Takma ad", nick_ph: "Ekip üyesi", suit: "Tulum", visor: "Vizör",
     armband: "Kol bandı", helmet: "Kask", pack: "Sırt çantası",
     create: "Oda kur", pub: "Herkese açık", code_ph: "ODA KODU", join: "Katıl", open_rooms: "Açık odalar",

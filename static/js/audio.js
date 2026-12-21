@@ -119,6 +119,17 @@ export class Sound {
     this.tone({ type: "triangle", f: 780, dur: 0.14, gain: 0.2, delay: 0.09 });
   }
   click() { this.burst({ dur: 0.03, f: 3000, type: "highpass", gain: 0.2 }); }
+  // Menü sesleri: kısa, yumuşak, sentetik
+  uiTick() { this.tone({ type: "sine", f: 1800, f2: 1300, dur: 0.05, gain: 0.05 }); }
+  uiHover() { this.tone({ type: "sine", f: 900, dur: 0.04, gain: 0.025 }); }
+  bootUp() {
+    if (!this.ctx) return;
+    this.tone({ type: "sine", f: 60, f2: 220, dur: 1.4, gain: 0.22, attack: 0.3 });
+    this.tone({ type: "triangle", f: 330, f2: 990, dur: 0.9, gain: 0.07, attack: 0.2, delay: 0.25 });
+    this.burst({ dur: 0.9, f: 400, f2: 6000, type: "bandpass", q: 2, gain: 0.16 });
+    this.tone({ type: "sine", f: 660, dur: 0.5, gain: 0.08, delay: 0.9 });
+    this.tone({ type: "sine", f: 990, dur: 0.6, gain: 0.06, delay: 1.0 });
+  }
   insert() {
     this.tone({ type: "sawtooth", f: 80, f2: 200, dur: 0.5, gain: 0.25 });
     this.burst({ dur: 0.2, f: 900, gain: 0.35 });

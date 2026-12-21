@@ -27,6 +27,16 @@ async def index(request):
     return FileResponse(os.path.join(STATIC, "index.html"))
 
 
+async def sw(request):
+    # Kök kapsamlı servis çalışanı (PWA kurulumu için); önbellek tutmaz.
+    return FileResponse(os.path.join(STATIC, "sw.js"), media_type="text/javascript",
+                        headers={"Service-Worker-Allowed": "/"})
+
+
+async def manifest(request):
+    return FileResponse(os.path.join(STATIC, "manifest.webmanifest"), media_type="application/manifest+json")
+
+
 async def health(request):
     return PlainTextResponse("ok")
 
@@ -97,6 +107,8 @@ class NoCache:
 
 routes = [
     Route("/", index),
+    Route("/sw.js", sw),
+    Route("/manifest.webmanifest", manifest),
     Route("/health", health),
     Route("/status", status),
     WebSocketRoute("/ws", ws_endpoint),
