@@ -533,51 +533,129 @@ export function createItem(code) {
 }
 
 // ---------------------------------------------------------------- dolap ve sandık
-// Yerel +z ön yüzdür. Üretilen nesne hücrenin 4 m'lik alanını dolduracak şekilde geniştir.
+// Yerel +z ön yüzdür. Gövde ayak izi (3.2 x 0.8 dolap, 2.2 x 1.2 sandık) çarpışma kutusuyla uyumlu kalmalı.
+const texCache = new Map();
+function cTex(key, w, h, draw) {
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  texCache.set(key, t);
+  return t;
+}
+function specks(ctx, w, h, n, a) {
+  for (let i = 0; i < n; i++) { const v = (Math.random() * 60) | 0; ctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+}
+function lockerDoorTex(variant) {
+  return cTex("ld" + variant, 128, 256, (ctx, w, h) => {
+    ctx.fillStyle = variant ? "#4c6a6c" : "#52666e"; ctx.fillRect(0, 0, w, h);
+    specks(ctx, w, h, 1800, 0.6);
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    for (let i = 0; i < 6; i++) ctx.fillRect(w * 0.18, h * 0.08 + i * 11, w * 0.64, 5);       // havalandırma yuvaları
+    ctx.fillStyle = "#d9d3b0"; ctx.fillRect(w * 0.3, h * 0.3, w * 0.4, h * 0.07);          // numara plakası
+    ctx.fillStyle = "#222"; ctx.font = "bold 15px monospace"; ctx.fillText(String(10 + ((Math.random() * 80) | 0)), w * 0.36, h * 0.35);
+    for (let i = 0; i < 12; i++) {                                                          // pas ve sıyrık
+      const x = Math.random() * w, y = Math.random() * h, g = ctx.createLinearGradient(0, y, 0, y + 70);
+      g.addColorStop(0, "rgba(120,55,20,.55)"); g.addColorStop(1, "rgba(120,55,20,0)");
+      ctx.fillStyle = g; ctx.fillRect(x, y, 2 + Math.random() * 5, 70);
+    }
+    if (variant) {                                                                          // kan izi
+      ctx.strokeStyle = "rgba(95,6,8,.85)"; ctx.lineWidth = 9; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(w * 0.7, h * 0.45); ctx.bezierCurveTo(w * 0.5, h * 0.6, w * 0.6, h * 0.75, w * 0.35, h * 0.95); ctx.stroke();
+      for (let i = 0; i < 3; i++) { const x = w * (0.3 + i * 0.15); const g = ctx.createLinearGradient(0, h * 0.45, 0, h * 0.8); g.addColorStop(0, "rgba(95,6,8,.9)"); g.addColorStop(1, "rgba(95,6,8,0)"); ctx.fillStyle = g; ctx.fillRect(x, h * 0.45, 4, h * 0.35); }
+    }
+    ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
+  });
+}
+function chestTex() {
+  return cTex("chest", 256, 128, (ctx, w, h) => {
+    ctx.fillStyle = "#4b5632"; ctx.fillRect(0, 0, w, h);
+    specks(ctx, w, h, 1600, 0.6);
+    ctx.fillStyle = "rgba(0,0,0,.35)"; for (let x = 20; x < w; x += 54) ctx.fillRect(x, 0, 5, h);
+    ctx.fillStyle = "rgba(230,225,190,.7)"; ctx.font = "bold 20px monospace"; ctx.fillText("KRONOS SUPPLY", 22, 70);
+    ctx.fillStyle = "#c9a01c"; ctx.fillRect(0, h - 16, w, 8);
+    for (let i = 0; i < 10; i++) { const x = Math.random() * w, g = ctx.createLinearGradient(0, 0, 0, 60); g.addColorStop(0, "rgba(120,55,20,.6)"); g.addColorStop(1, "rgba(120,55,20,0)"); ctx.fillStyle = g; ctx.fillRect(x, 0, 3 + Math.random() * 5, 60); }
+    ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = 5; ctx.strokeRect(2, 2, w - 4, h - 4);
+  });
+}
+
 export function createContainer(kind) {
   const g = new THREE.Group();
   const u = {};
+  const steel = std(0x8d959c, { metalness: 0.85, roughness: 0.35 });
   if (kind === "locker") {
-    const bodyM = std(0x2f4a52, { roughness: 0.5, metalness: 0.6 });
-    const doorM = std(0x3b5a63, { roughness: 0.45, metalness: 0.6 });
+    const bodyM = std(0x34454b, { roughness: 0.55, metalness: 0.6 });
     const body = mesh(box(3.2, 2.1, 0.8), bodyM);
     body.position.y = 1.05;
     g.add(body);
+    const top = mesh(box(3.3, 0.08, 0.86), std(0x21292d, { metalness: 0.6 }));
+    top.position.y = 2.14;
+    const plinth = mesh(box(3.26, 0.12, 0.84), std(0x15191b));
+    plinth.position.y = 0.06;
+    g.add(top, plinth);
+    // üstte atılmış eşyalar
+    const tin = mesh(cyl(0.18, 0.3, 10), std(0x6a4b2a, { roughness: 0.6, metalness: 0.5 }));
+    tin.position.set(-1.0, 2.33, 0.1);
+    const papers = mesh(box(0.5, 0.05, 0.4), std(0xcfc7a6));
+    papers.position.set(0.9, 2.2, 0);
+    papers.rotation.y = 0.5;
+    g.add(tin, papers);
     for (let i = 0; i < 3; i++) {
-      const hinge = pivot(-1.55 + i * 1.07, 0, 0.41);
-      const d = mesh(box(1.0, 1.95, 0.05), doorM);
+      const cav = mesh(box(0.96, 1.96, 0.03), dark1());
+      cav.position.set(-1.07 + i * 1.07, 1.05, 0.405);
+      g.add(cav);
+      const hinge = pivot(-1.55 + i * 1.07, 0, 0.42);
+      const doorM = new THREE.MeshStandardMaterial({ map: lockerDoorTex(i === 2 ? 1 : 0), roughness: 0.5, metalness: 0.55 });
+      const d = mesh(box(1.0, 1.98, 0.05), doorM);
       d.position.set(0.52, 1.05, 0);
-      const vent = mesh(box(0.6, 0.18, 0.02), dark1());
-      vent.position.set(0.52, 1.65, 0.03);
-      const handle = mesh(box(0.05, 0.28, 0.05), std(0x9aa3ab, { metalness: 0.8, roughness: 0.3 }));
+      const handle = mesh(box(0.05, 0.3, 0.06), steel);
       handle.position.set(0.9, 1.05, 0.05);
-      hinge.add(d, vent, handle);
+      hinge.add(d, handle);
       g.add(hinge);
       if (i === 1) u.lid = hinge;
+      if (i === 0) hinge.rotation.y = -0.42;        // sol kapak hep aralık, içi karanlık
+      if (i === 2) { d.rotation.z = 0.025; d.position.y = 1.02; }   // sağ kapak ezik
     }
     u.openAngle = -1.9;
     u.axis = "y";
   } else {
-    const wood = std(0x5b4326, { roughness: 0.8 });
-    const steel = std(0x6d747b, { roughness: 0.4, metalness: 0.8 });
-    const body = mesh(box(2.2, 0.8, 1.2), wood);
+    const tex = chestTex();
+    const olive = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.35 });
+    const body = mesh(box(2.2, 0.8, 1.2), olive);
     body.position.y = 0.4;
     g.add(body);
-    for (const x of [-0.8, 0.8]) {
-      const band = mesh(box(0.14, 0.82, 1.22), steel);
+    for (const x of [-0.9, 0.9]) {
+      const band = mesh(box(0.12, 0.84, 1.24), steel);
       band.position.set(x, 0.41, 0);
       g.add(band);
     }
+    for (const sx of [-1, 1]) {   // yan tutamaklar
+      const h = mesh(box(0.05, 0.1, 0.5), steel);
+      h.position.set(sx * 1.13, 0.55, 0);
+      g.add(h);
+    }
+    for (const [cx, cz] of [[-1.08, -0.58], [1.08, -0.58], [-1.08, 0.58], [1.08, 0.58]]) {   // köşe koruyucular
+      const c = mesh(box(0.14, 0.16, 0.14), steel);
+      c.position.set(cx, 0.78, cz);
+      g.add(c);
+    }
     const hinge = pivot(0, 0.8, -0.6);
-    const lid = mesh(box(2.2, 0.22, 1.2), wood);
+    const lid = mesh(box(2.2, 0.22, 1.2), olive);
     lid.position.set(0, 0.11, 0.6);
-    const lock = mesh(box(0.2, 0.2, 0.06), steel);
-    lock.position.set(0, -0.05, 1.2);
-    hinge.add(lid, lock);
+    const latch = mesh(box(0.22, 0.3, 0.07), steel);
+    latch.position.set(0, -0.08, 1.21);
+    const pad = mesh(box(0.1, 0.12, 0.05), std(0xb8921a, { metalness: 0.7, roughness: 0.4 }));
+    pad.position.set(0, -0.26, 1.24);
+    hinge.add(lid, latch, pad);
     g.add(hinge);
     u.lid = hinge;
     u.openAngle = -1.5;
     u.axis = "x";
+    const inner = mesh(box(2.0, 0.04, 1.0), dark1());   // açıldığında görünen karanlık iç
+    inner.position.set(0, 0.8, 0);
+    g.add(inner);
   }
   g.userData = u;
   return g;
@@ -596,10 +674,6 @@ export function createBody(variant, suitCol) {
   const suit = std(suitCol, { roughness: 0.9 });
   const dark = std(0x1d2127);
   const skin = std(0xc49a82);
-  const blood = new THREE.Mesh(new THREE.CircleGeometry(0.9 + (variant % 2) * 0.35, 18), new THREE.MeshStandardMaterial({ color: 0x3a0606, roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
-  blood.rotation.x = -Math.PI / 2;
-  blood.position.y = 0.012;
-  g.add(blood);
   const body = new THREE.Group();
   body.position.y = 0.17;
   const torso = mesh(box(0.56, 0.3, 0.66), suit);
@@ -624,6 +698,16 @@ export function createBody(variant, suitCol) {
   body.rotation.y = [0.2, 1.3, -0.7, 2.4][variant % 4];
   if (variant % 4 === 1) body.rotation.z = 0.35;
   if (variant % 4 === 2) { body.rotation.x = Math.PI; body.position.y = 0.17; }
+  // omuzda kimlik kartı, yanda düşmüş fener
+  const badge = mesh(box(0.14, 0.02, 0.1), std(0xe8e8e0));
+  badge.position.set(0.15, 0.16, 0.1);
+  body.add(badge);
+  if (variant % 2 === 0) {
+    const fl = mesh(cyl(0.04, 0.26, 8), std(0x15181b, { metalness: 0.5 }));
+    fl.rotation.z = Math.PI / 2;
+    fl.position.set(0.9 * (variant % 4 === 0 ? 1 : -1), -0.12, 0.2);
+    g.add(fl);
+  }
   g.add(body);
   void dark;
   return g;

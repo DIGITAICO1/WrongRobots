@@ -42,7 +42,15 @@ export const SRGBColorSpace = 'srgb';
 export class Scene extends Base {}
 export class SphereGeometry extends Base {}
 export class SpotLight extends Base {}
-export class Sprite extends Base {}
+export class Sprite extends Base { constructor(m){ super(null, m); } }
 export class SpriteMaterial extends Base {}
 export class Vector3 extends Base {}
+export class Euler extends Base {}
+export class Quaternion extends Base {}
+export class Points extends Base {}
+export class PointsMaterial extends Base {}
+export class BufferAttribute extends Base {}
+export class TorusGeometry extends Base {}
+export const AdditiveBlending = 2;
+export const DoubleSide = 2;
 export class WebGLRenderer extends Base {}

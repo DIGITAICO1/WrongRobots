@@ -64,6 +64,10 @@ uvicorn main:app --reload
 
 Three.js varsayılan olarak CDN'den yüklenir (jsdelivr, olmazsa unpkg). Çevrimdışı çalışmak istersen `three.module.js` (sürüm 0.160.0) dosyasını `static/vendor/` klasörüne koy, otomatik kullanılır.
 
+## Tam ekran / uygulama olarak yükleme
+
+Giriş ekranında tıklayınca oyun otomatik tam ekrana geçer (tarayıcılar bunu yalnızca tıklama/tuş sonrası izin verir). Oyun içinde duraklatma ekranından ya da ⛶ düğmesinden tekrar açılır; F11 de çalışır. Chrome'da adres çubuğundaki "Yükle" düğmesiyle (ya da menüden "Uygulamayı yükle") oyunu sekmesiz, kendi penceresinde açabilirsin — `manifest.webmanifest` bunu `fullscreen` olarak ister.
+
 ## Kontroller
 
 WASD yürü · Shift koş · Boşluk zıpla · Fare nişan · Sol tık ateş · R şarjör · F el feneri · E etkileşim (diriltme/konsol/terminal için basılı tut, notu kapatmak için tekrar E) · Q eşya kullan · G eşya bırak · 1-2-3 veya fare tekerleği slot seç · M harita · Enter sohbet · Ölünce Boşluk: izlenen oyuncuyu değiştir
