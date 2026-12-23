@@ -386,3 +386,13 @@ input:focus { border-color: var(--cy); box-shadow: 0 0 12px #19e3ff33; }
 .bs-logo .b { margin-left: 10px; }
 #code-in { width: 160px; letter-spacing: 5px; }
 #code-in::placeholder { letter-spacing: 2px; font-size: 13px; }
+
+/* ---- güvenlik kameraları paneli ---- */
+#cams { position: absolute; inset: 0; display: grid; place-items: center; background: #000b; z-index: 6; }
+.cams-card { width: min(1080px, 96vw); background: #040a07; border: 1px solid #39ff6a55; box-shadow: 0 0 40px #39ff6a22, inset 0 0 60px #000; padding: 12px 14px 8px; position: relative; }
+.cams-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, #0000003a 2px 3px); }
+.cams-top { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); color: #39ff6a; letter-spacing: 3px; margin-bottom: 8px; }
+.cams-top h2 { margin: 0; font-size: 14px; }
+#cams-rec { font-size: 12px; color: var(--danger); animation: blink 1s infinite; }
+#cams-cv { width: 100%; height: auto; display: block; background: #020604; }
+#cams-hint { font-family: var(--mono); font-size: 11px; color: #39ff6a99; padding-top: 6px; letter-spacing: 1px; }

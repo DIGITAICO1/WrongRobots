@@ -225,14 +225,15 @@ def test_container_flashlight_and_inventory():
         c = cont(w, 0, 2, 19)            # el feneri dolabı
         assert c["loot"] == "flashlight"
         ev = interact_at(w, a, c["x"], c["z"])
-        assert ["copen", c["id"], 0] in ev and c["open"]
-        it = next(i for i in w.items.values() if i["type"] == "flashlight")
+        assert ["copen", c["id"], 0, 1] in ev and c["open"]
+        # eşya yere atılmaz, dolapta kalır; E ile oradan alınır
+        assert not any(i["type"] == "flashlight" for i in w.items.values())
+        assert c["loot"] == "flashlight"
         w.step(0.05)
-        assert a.focus == (6, it["id"]) or a.focus is not None
-        stand_near(w, a, it["x"], it["z"], 0.8)
-        w.step(0.05)
+        assert a.focus == (8, c["id"])
         w.on_interact(a)
-        assert a.has_light and a.bat == 100
+        assert a.has_light and a.bat == 100 and c["loot"] is None
+        assert any(e[0] == "ctake" for e in w.take_events())
         # aynı dolap bir daha açılamaz
         assert interact_at(w, a, c["x"], c["z"]) == [] or not any(e[0] == "copen" for e in w.take_events())
         # fener açılabilir, pil azalır
@@ -363,7 +364,7 @@ def test_trap_locker_and_dormant_wake_and_scare():
         a = pl[1]
         trap = next(c for c in w.conts if c["loot"] == "ROBOT" and c["lv"] == 0)
         ev = interact_at(w, a, trap["x"], trap["z"], 2.6)
-        assert ["copen", trap["id"], 1] in ev
+        assert ["copen", trap["id"], 1, 0] in ev
         assert w.robots and w.robots[0].state == sim.S_WIND
         assert any(e[0] == "scare" and e[1] == "locker" for e in ev)
         w.robots.clear()
@@ -563,3 +564,44 @@ def test_lose_when_everyone_down_and_perf():
 if __name__ == "__main__":
     import pytest
     sys.exit(pytest.main([__file__, "-q", "-s"]))
+
+
+def test_shelf_loot_and_rack_colliders_and_cams():
+    w, pl, old = make_world(2)
+    try:
+        a = pl[1]
+        lv0 = w.levels[0]
+        assert len(lv0["shelf"]) == 5 and sum(1 for s in lv0["shelf"] if s[0] == "ammo") == 3
+        typ, cx, cz, y = lv0["shelf"][0]
+        sh = next(i for i in w.items.values() if i["lv"] == 0 and i.get("y", 0) > 0 and i["type"] == typ)
+        gm = w.maps[0]
+        # raf hücresinin kenarından geçilebilir, ortası kutudur
+        rows = lv0["rows"]
+        assert rows[cz][cx] == "r"
+        assert not gm.collides(sh["x"] + 1.5, sh["z"], 0.4) or not gm.collides(sh["x"], sh["z"] + 1.5, 0.4)
+        assert gm.collides(sh["x"], sh["z"], 0.4)
+        # raftan E ile alınır
+        for dx, dz in ((1.1, 0), (-1.1, 0), (0, 1.1), (0, -1.1)):
+            if not gm.collides(sh["x"] + dx, sh["z"] + dz, 0.4):
+                a.x, a.z, a.lv = sh["x"] + dx, sh["z"] + dz, 0
+                a.ry = math.atan2(dx, dz)
+                break
+        a.inv = [None, None, None]
+        a.res = 0 if typ == "ammo" else a.res
+        w.step(0.05)
+        assert a.focus and a.focus[0] == 6 and a.focus[1] == sh["id"]
+        w.on_interact(a)
+        assert sh["id"] not in w.items
+        # her katta güvenlik odası + kamera masası
+        for i, lv in enumerate(w.levels):
+            assert "cam" in lv["rooms"] and lv["cams"]
+        cx2, cz2 = w.levels[0]["cams"][0]
+        x, z = GameMap.center(cx2, cz2)
+        a.lv = 0
+        a.x, a.z = x, z + 2.4
+        a.ry = 0
+        w.step(0.05)
+        assert a.focus == (9, 0)
+        assert sim.KINDS[1]["hp"] == 1
+    finally:
+        C.BRIEF_SECONDS = old

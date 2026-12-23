@@ -7,7 +7,7 @@ export const WALK = 3.6;
 export const SPRINT = 6.0;
 export const GRAVITY = 17;
 export const JUMP_V = 6.0;
-const STATIC = "#xMrpT";   // dolap/sandık hücreleri katı değil: küçük kutu çarpar
+const STATIC = "#xMrpTS";   // dolap/sandık hücreleri katı değil: küçük kutu çarpar
 const DOORS = "dkg";
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,10 +27,12 @@ export class Grid {
     this.W = this.rows[0].length;
     this.solid = new Uint8Array(this.W * this.H);
     this.boxes = (level.conts || []).map((c) => contBox(this.rows, c.cx, c.cz, c.kind));
+    this.rackcell = new Set();
     this.water = new Set((level.puddles || []).map(([x, z]) => z * this.W + x));
     for (let z = 0; z < this.H; z++) {
       for (let x = 0; x < this.W; x++) {
         const ch = this.rows[z][x];
+        if (ch === "r") { this.rackcell.add(z * this.W + x); this.boxes.push(rackBox(this.rows, x, z)); }
         if (STATIC.includes(ch) || DOORS.includes(ch)) this.solid[z * this.W + x] = 1;
       }
     }
@@ -52,7 +54,7 @@ export class Grid {
   collides(x, z, r) {
     const x0 = Math.floor((x - r) / CS), x1 = Math.floor((x + r) / CS);
     const z0 = Math.floor((z - r) / CS), z1 = Math.floor((z + r) / CS);
-    for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) if (this.isSolid(cx, cz)) return true;
+    for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) if (this.isSolid(cx, cz) && !this.rackcell.has(cz * this.W + cx)) return true;
     for (const b of this.boxes) {
       const qx = Math.min(Math.max(x, b[0]), b[2]), qz = Math.min(Math.max(z, b[1]), b[3]);
       if ((x - qx) ** 2 + (z - qz) ** 2 < r * r) return true;
@@ -99,5 +101,16 @@ export function contBox(rows, cx, cz, kind) {
   const [fx, fz] = best;
   const mx = (cx + 0.5) * CS - fx * (CS / 2 - pad), mz = (cz + 0.5) * CS - fz * (CS / 2 - pad);
   const [hx, hz] = fz !== 0 ? [len / 2, depth / 2] : [depth / 2, len / 2];
+  return [mx - hx, mz - hz, mx + hx, mz + hz];
+}
+
+// Raf çarpışma kutusu: game/levels.py rack_box ile aynı
+export const RACK_LONG = 3.68, RACK_DEPTH = 0.6;
+export function rackLongX(rows, cx, cz) {
+  return (cx > 0 && rows[cz][cx - 1] === "r") || (cx + 1 < rows[0].length && rows[cz][cx + 1] === "r");
+}
+export function rackBox(rows, cx, cz) {
+  const mx = (cx + 0.5) * CS, mz = (cz + 0.5) * CS;
+  const [hx, hz] = rackLongX(rows, cx, cz) ? [RACK_LONG / 2, RACK_DEPTH / 2] : [RACK_DEPTH / 2, RACK_LONG / 2];
   return [mx - hx, mz - hz, mx + hx, mz + hz];
 }

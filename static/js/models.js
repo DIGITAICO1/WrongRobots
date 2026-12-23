@@ -620,6 +620,12 @@ export function createContainer(kind) {
     }
     u.openAngle = -1.9;
     u.axis = "y";
+    const ledge = mesh(box(0.9, 0.05, 0.4), steel);   // açılınca içindeki eşya burada durur
+    ledge.position.set(0.04, 1.0, 0.62);
+    ledge.visible = false;
+    g.add(ledge);
+    u.ledge = ledge;
+    u.lootPos = [0.04, 1.2, 0.62];
   } else {
     const tex = chestTex();
     const olive = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.35 });
@@ -656,6 +662,7 @@ export function createContainer(kind) {
     const inner = mesh(box(2.0, 0.04, 1.0), dark1());   // açıldığında görünen karanlık iç
     inner.position.set(0, 0.8, 0);
     g.add(inner);
+    u.lootPos = [0, 0.95, 0.05];
   }
   g.userData = u;
   return g;
@@ -666,6 +673,8 @@ export function setContainerOpen(g, open, k) {
   const u = g.userData;
   if (!u.lid) return;
   u.lid.rotation[u.axis] = u.openAngle * k;
+  if (u.ledge) u.ledge.visible = k > 0.3;
+  if (u.lootObj) u.lootObj.visible = k > 0.3;
 }
 
 // ---------------------------------------------------------------- cesetler

@@ -89,6 +89,24 @@ export function buildWorld(scene, map) {
   const ceilMats = T.ceil.map((map_) => std(0xb4babe, { map: map_, roughness: 1 }));
   const noteMat = std(0xffffff, { map: T.paper[0], emissive: 0x6a5a20, emissiveIntensity: 0.9 });
   const debrisMat = std(0x3d3a36, { roughness: 1 });
+  // güvenlik monitörleri: sürekli titreyen kamera paraziti
+  const camCv = document.createElement("canvas");
+  camCv.width = 64; camCv.height = 40;
+  const camCtx = camCv.getContext("2d");
+  const camTex = new THREE.CanvasTexture(camCv);
+  camTex.colorSpace = THREE.SRGBColorSpace;
+  const screenMat = new THREE.MeshBasicMaterial({ map: camTex, toneMapped: false });
+  let camT = 0;
+  const paintCam = (time) => {
+    camCtx.fillStyle = "#06140c"; camCtx.fillRect(0, 0, 64, 40);
+    for (let i = 0; i < 90; i++) { const v = (Math.random() * 120) | 0; camCtx.fillStyle = `rgba(${v},${v + 60},${v + 20},.5)`; camCtx.fillRect(Math.random() * 64, Math.random() * 40, 2, 1); }
+    camCtx.fillStyle = "rgba(60,255,140,.55)";
+    const y = (time * 14) % 44; camCtx.fillRect(0, y, 64, 2);
+    camCtx.fillStyle = "rgba(60,255,140,.8)"; camCtx.font = "6px monospace"; camCtx.fillText("CAM " + (1 + ((time * 0.3) | 0) % 9), 3, 8);
+    camCtx.fillStyle = "rgba(255,60,50,.9)"; if (((time * 2) | 0) % 2) camCtx.fillRect(56, 3, 4, 4);
+    camTex.needsUpdate = true;
+  };
+  paintCam(0);
 
   const D = {
     splat: T.splat.map((x) => decalMat(x)),
@@ -139,7 +157,7 @@ export function buildWorld(scene, map) {
     const isFloor = (x, z) => x >= 0 && z >= 0 && x < W && z < H && (info.rows[z][x] === "." || info.rows[z][x] === "L");
     const near = (x, z) => x >= 0 && z >= 0 && x < W && z < H && info.rows[z][x] !== "#";
 
-    const floorCells = [], wallCells = [], propCells = { x: [], M: [], r: [], p: [] };
+    const floorCells = [], wallCells = [], propCells = { x: [], M: [], r: [], p: [], S: [] };
     for (let z = 0; z < H; z++) {
       for (let x = 0; x < W; x++) {
         const ch = info.rows[z][x];
@@ -302,6 +320,27 @@ export function buildWorld(scene, map) {
         B.add("rhead", sphGeo, headMat, ...Lc(0.5, 2.67, 0), 0, 0.22, 0.22, 0.22);
         for (const o of [-0.08, 0.08]) B.add("reye", boxGeo, eyeMat, ...Lc(0.5 + o, 2.7, 0.2), ry, 0.06, 0.04, 0.03);
       }
+    }
+
+    // --- güvenlik masası: monitör sırası + duvarda büyük ekranlar
+    for (const [x, z] of propCells.S) {
+      const cx0 = (x + 0.5) * cs, cz0 = (z + 0.5) * cs;
+      const [fx, fz] = openSide(grid, x, z);
+      const ry = Math.atan2(fx, fz), c = Math.cos(ry), sn = Math.sin(ry);
+      const Lc = (lx, ly, lz) => [cx0 + lx * c + lz * sn, ly, cz0 - lx * sn + lz * c];
+      B.add("deskT", boxGeo, cabMat, ...Lc(0, 0.95, -1.2), ry, 3.9, 0.08, 1.3);
+      B.add("deskB", boxGeo, darkMat, ...Lc(0, 0.45, -1.3), ry, 3.8, 0.9, 1.0);
+      B.add("kbd", boxGeo, darkMat, ...Lc(0, 1.0, -0.8), ry, 1.4, 0.03, 0.4);
+      for (const lx of [-1.2, 0, 1.2]) {
+        B.add("monB", boxGeo, darkMat, ...Lc(lx, 1.5, -1.45), ry, 1.0, 0.72, 0.1);
+        B.add("monS", planeGeo, screenMat, ...Lc(lx, 1.5, -1.39), ry, 0.9, 0.62, 1);
+        B.add("monN", boxGeo, darkMat, ...Lc(lx, 1.1, -1.45), ry, 0.12, 0.2, 0.12);
+      }
+      for (const lx of [-0.95, 0.95]) {
+        B.add("wallB", boxGeo, darkMat, ...Lc(lx, 2.45, -1.93), ry, 1.8, 1.0, 0.08);
+        B.add("monS", planeGeo, screenMat, ...Lc(lx, 2.45, -1.88), ry, 1.7, 0.9, 1);
+      }
+      B.add("led" + ((x + z) & 1 ? "R" : "G"), boxGeo, (x + z) & 1 ? ledR : ledG, ...Lc(1.6, 1.0, -0.8), ry, 0.06, 0.04, 0.06);
     }
 
     // --- kolonlar: beton gövde, taban/başlık, tehlike bandı
@@ -543,20 +582,39 @@ export function buildWorld(scene, map) {
     d.led.emissive.setHex(d.locked ? 0xff2a1f : 0x39ff6a);
     d.led.emissiveIntensity = d.locked ? 1.4 : 1.0;
   };
-  world.setCont = (id, open) => {
+  world.setCont = (id, open, loot) => {
     const c = world.conts[id];
-    if (c) c.open = !!open;
+    if (!c) return;
+    c.open = !!open;
+    if (loot !== undefined) world.setContLoot(id, loot);
+  };
+  // açık dolap/sandıkta duran eşya (yere atılmaz, içeride görünür)
+  world.setContLoot = (id, code) => {
+    const c = world.conts[id];
+    if (!c) return;
+    const u = c.obj.userData;
+    if (u.lootObj && (!code || u.lootCode !== code)) { c.obj.remove(u.lootObj); u.lootObj = null; u.lootCode = 0; }
+    if (code && !u.lootObj && u.lootPos) {
+      const m = createItem(code);
+      m.position.set(u.lootPos[0], u.lootPos[1], u.lootPos[2]);
+      m.scale.setScalar(1.15);
+      m.visible = c.k > 0.3;
+      c.obj.add(m);
+      u.lootObj = m;
+      u.lootCode = code;
+    }
   };
 
   // ---- yerdeki eşyalar
-  world.addItem = (id, code, x, z, lv) => {
+  world.addItem = (id, code, x, z, lv, y = 0) => {
     world.removeItem(id);
     const L = world.levels[lv];
     if (!L) return;
     const m = createItem(code);
-    m.position.set(x, 0.35, z);
+    m.position.set(x, y > 0 ? y + 0.2 : 0.35, z);
+    if (y > 0) m.rotation.y = (id * 1.3) % 6.28;   // rafta düz durur
     L.itemsGroup.add(m);
-    world.items.set(id, { obj: m, lv, code, phase: Math.random() * 6 });
+    world.items.set(id, { obj: m, lv, code, y, phase: Math.random() * 6 });
   };
   world.removeItem = (id) => {
     const it = world.items.get(id);
@@ -566,9 +624,9 @@ export function buildWorld(scene, map) {
   };
   world.syncItems = (list) => {
     const seen = new Set();
-    for (const [id, code, x, z, lv] of list) {
+    for (const [id, code, x, z, lv, y] of list) {
       seen.add(id);
-      if (!world.items.has(id)) world.addItem(id, code, x, z, lv);
+      if (!world.items.has(id)) world.addItem(id, code, x, z, lv, y);
     }
     for (const id of [...world.items.keys()]) if (!seen.has(id)) world.removeItem(id);
   };
@@ -594,9 +652,11 @@ export function buildWorld(scene, map) {
       setContainerOpen(c.obj, c.open, c.k);
     }
     for (const it of world.items.values()) {
+      if (it.y > 0) continue;
       it.obj.rotation.y += dt * 1.2;
       it.obj.position.y = 0.38 + Math.sin(time * 2 + it.phase) * 0.05;
     }
+    if (time - camT > 0.12) { camT = time; paintCam(time); }
     const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);   // alarm ışıkları
     beaconMat.emissiveIntensity = 0.25 + 2.2 * pulse;
     beaconHalo.opacity = 0.08 + 0.42 * pulse;

@@ -47,12 +47,14 @@ export default {
   steps: ["Restore power", "Go to floor 1", "Find the red keycard", "Lift the lockdown", "Go to floor 2", "Download the kill switch", "Bring the wipe key to the terminal", "Defend the terminal"],
   mission: { title: "MISSION", light: "Find a flashlight", meters: "{n} m", via_lift: "{n} m (elevator)", inv: "INVENTORY", inv_hint: "1-2-3 / wheel: select · Q: use · G: drop", map_hint: "M: full map", done: "done" },
   prompt: {
+    take: "E: take {item}", cam: "E: security cameras", search: "E: search",
     revive: "Hold E: revive {name}", insert: "E: insert {item}", hold: "Hold E: {task}", terminal_in: "E: insert wipe key",
     lift: "E: use elevator", door_open: "E: open door", door_close: "E: close door", door_locked: "Locked: needs {item}",
     container: "E: open", item: "E: pick up {item}", note: "E: read note", close_note: "E: close", need: "Missing: {item}",
   },
   task: { generator: "Generator", console: "Disable lockdown", download: "Download kill switch", terminal: "Wipe the virus" },
   msg: {
+    ammo_full: "Ammo is full",
     full: "Inventory full (drop something with G)", have_light: "You already have a flashlight",
     need_light: "You need a flashlight first", bat_full: "Battery is already full", hp_full: "You're at full health",
     cant_use: "Can't use that. Use it on a door or machine with E", bat_dead: "Flashlight battery is dead!",
@@ -74,6 +76,7 @@ export default {
   lift: { title: "ELEVATOR", hint: "Press 1, 2 or 3 to choose a floor · Esc to cancel", f0: "B1  Basement", f1: "1F  Production", f2: "2F  Control", here: "(here)" },
   item: { flashlight: "Flashlight", battery: "Battery", medkit: "Medkit", fuse: "Fuse", card_a: "Red keycard", card_b: "Blue keycard", wipekey: "Wipe key", ammo: "EMP ammo" },
   room: {
+    "l0.cam": "SECURITY OFFICE", "l1.cam": "SECURITY DESK", "l2.cam": "SECURITY OFFICE",
     "l0.locker": "LOCKER ROOM", "l0.pump": "PUMP STATION", "l0.motor": "MOTOR ROOM", "l0.boiler": "BOILER ROOM",
     "l0.storage": "STORAGE CAGE", "l0.maint": "MAINTENANCE", "l0.lobby": "ELEVATOR",
     "l1.lobby": "ELEVATOR", "l1.hall": "ASSEMBLY HALL", "l1.cafe": "CAFETERIA", "l1.bay": "CHARGING BAY",
@@ -81,6 +84,7 @@ export default {
     "l2.lobby": "ELEVATOR", "l2.hall": "EXECUTIVE HALL", "l2.arch": "ARCHIVE", "l2.srv": "SERVER ROOM",
     "l2.ctrl": "CONTROL ROOM", "l2.board": "BOARDROOM",
   },
+  cams: { title: "SECURITY // LIVE CAMERAS", hint: "1-2-3: floor · E / Esc: close", clear: "CLEAR", motion: "MOTION", hostile: "{n} HOSTILE", rec: "REC", floor: "FLOOR" },
   map: { title: "FACTORY MAP", hint: "M: close", level: "FLOOR", you: "you" },
   end: { player: "Player", robots: "Robots", revives: "Revives", status: "Status", alive: "Alive", down: "Wounded", lost: "Lost",
     summary: "{r} robots disabled · Time {t}", timer: "Back to the lobby in {n} s", to_lobby: "Back to lobby" },

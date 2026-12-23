@@ -16,7 +16,7 @@ KINDS = (
     # hp, yarıçap, devriye, kovalama, hasar, bekleme, görüş, duyma, erişim, atılma öncesi, hedef yüksekliği, atılma menzili, kaybetme sn
     {"hp": 3, "r": 0.5, "patrol": 2.0, "chase": 5.4, "dmg": 14, "cd": 1.0, "sight": 13.0, "hear": 7.0,
      "reach": 1.7, "wind": 0.45, "cy": 1.0, "lunge": 4.6, "lose": 5.0},
-    {"hp": 2, "r": 0.45, "patrol": 2.8, "chase": 8.4, "dmg": 9, "cd": 0.7, "sight": 16.0, "hear": 9.0,
+    {"hp": 1, "r": 0.45, "patrol": 2.8, "chase": 7.8, "dmg": 9, "cd": 0.7, "sight": 16.0, "hear": 9.0,
      "reach": 1.6, "wind": 0.35, "cy": 0.9, "lunge": 5.5, "lose": 6.0},
     {"hp": 10, "r": 0.85, "patrol": 1.4, "chase": 4.4, "dmg": 32, "cd": 1.7, "sight": 12.0, "hear": 6.0,
      "reach": 2.3, "wind": 0.6, "cy": 1.3, "lunge": 0.0, "lose": 5.0},
@@ -118,6 +118,13 @@ class World:
             for (typ, c) in lv["items"]:
                 x, z = GameMap.center(*c)
                 self._add_item(typ, x, z, i, silent=True)
+            for (typ, cx, cz, y) in lv["shelf"]:
+                x, z = GameMap.center(cx, cz)
+                self._add_item(typ, x, z, i, silent=True, y=y)
+            self.cams = getattr(self, "cams", [])
+            for (cx, cz) in lv.get("cams", []):
+                x, z = GameMap.center(cx, cz)
+                self.cams.append({"lv": i, "x": x, "z": z})
         self.maps = [GameMap(lv, self.doors) for lv in self.levels]
 
         # ---- oyuncular
@@ -168,12 +175,12 @@ class World:
         self.robots.append(r)
         return r
 
-    def _add_item(self, typ, x, z, lv, silent=False):
+    def _add_item(self, typ, x, z, lv, silent=False, y=0.0):
         iid = self.next_iid
         self.next_iid += 1
-        self.items[iid] = {"id": iid, "type": typ, "x": x, "z": z, "lv": lv}
+        self.items[iid] = {"id": iid, "type": typ, "x": x, "z": z, "lv": lv, "y": y}
         if not silent:
-            self.events.append(["iadd", iid, ICODE[typ], r2(x), r2(z), lv])
+            self.events.append(["iadd", iid, ICODE[typ], r2(x), r2(z), lv, r2(y)])
         return iid
 
     def _vent(self, lv, near=None, far_from=None, min_d=0.0):
@@ -418,10 +425,21 @@ class World:
             if d["lv"] == p.lv and d["kind"] != "g":
                 consider(4, d["id"], d["x"], d["z"], 3.6, True, 0.2)
         for c in self.conts:
-            if c["lv"] == p.lv and not c["open"]:
+            if c["lv"] != p.lv:
+                continue
+            if not c["open"]:
                 consider(5, c["id"], c["x"], c["z"], 3.3, True)
+            elif c["loot"] and c["loot"] != "ROBOT":
+                consider(8, c["id"], c["x"], c["z"], 3.3, True, -0.2)
+        for cm in self.cams:
+            if cm["lv"] == p.lv:
+                consider(9, 0, cm["x"], cm["z"], 3.4, True, 0.5)
         for it in self.items.values():
-            if it["lv"] == p.lv and it["type"] != "ammo":
+            if it["lv"] != p.lv:
+                continue
+            if it.get("y", 0) > 0:
+                consider(6, it["id"], it["x"], it["z"], 2.8, True, -0.3)
+            elif it["type"] != "ammo":
                 consider(6, it["id"], it["x"], it["z"], 1.9, False, -0.3)
         for n in self.notes:
             if n["lv"] == p.lv:
@@ -441,6 +459,8 @@ class World:
                 self._pickup(p, it)
         elif kind == 5:
             self._open_container(p, self.conts[ident])
+        elif kind == 8:
+            self._take_from_container(p, self.conts[ident])
         elif kind == 4:
             self._use_door(p, self.doors[ident])
         elif kind == 2:
@@ -450,6 +470,15 @@ class World:
 
     def _pickup(self, p, it):
         typ = it["type"]
+        if typ == "ammo":
+            if p.res >= C.MAX_RESERVE:
+                self._msg(p, "ammo_full")
+                return
+            p.res = min(C.MAX_RESERVE, p.res + C.AMMO_PICKUP)
+            del self.items[it["id"]]
+            self.events.append(["irem", it["id"]])
+            self.events.append(["pick", p.id, ICODE[typ]])
+            return
         if typ == "flashlight":
             if p.has_light:
                 self._msg(p, "have_light")
@@ -472,7 +501,7 @@ class World:
     def _open_container(self, p, c):
         c["open"] = True
         loot = c["loot"]
-        self.events.append(["copen", c["id"], 1 if loot == "ROBOT" else 0])
+        self.events.append(["copen", c["id"], 1 if loot == "ROBOT" else 0, ICODE.get(loot, 0) if loot != "ROBOT" else 0])
         gm = self.maps[c["lv"]]
         if loot == "ROBOT":
             kind = self.rng.choice((0, 1, 1))
@@ -487,9 +516,35 @@ class World:
             self.events.append(["scare", "locker", c["lv"], r2(x), r2(z)])
             self._bark(p, "trap", force=True)
             self._noise(c["lv"], x, z, 14)
-        elif loot:
-            x, z = self._front(c, p, gm)
-            self._add_item(loot, x, z, c["lv"])
+        # sıradan dolap/sandıkta eşya içeride kalır; E ile alınır (_take_from_container)
+
+    def _take_from_container(self, p, c):
+        typ = c["loot"]
+        if not typ or typ == "ROBOT":
+            return
+        if typ == "ammo":
+            if p.res >= C.MAX_RESERVE:
+                self._msg(p, "ammo_full")
+                return
+            p.res = min(C.MAX_RESERVE, p.res + C.AMMO_PICKUP)
+        elif typ == "flashlight":
+            if p.has_light:
+                self._msg(p, "have_light")
+                return
+            p.has_light = True
+            p.bat = 100.0
+            self._bark(p, "light", force=True)
+        else:
+            slot = self._free_slot(p)
+            if slot < 0:
+                self._msg(p, "full")
+                return
+            p.inv[slot] = typ
+            if typ in ("card_a", "card_b", "wipekey"):
+                self._bark(p, "key")
+        c["loot"] = None
+        self.events.append(["ctake", c["id"]])
+        self.events.append(["pick", p.id, ICODE[typ]])
 
     def _front(self, c, p, gm):
         dx, dz = p.x - c["x"], p.z - c["z"]
@@ -759,7 +814,7 @@ class World:
             if p.state != "alive" or p.trav > 0:
                 continue
             for it in list(self.items.values()):
-                if it["type"] == "ammo" and it["lv"] == p.lv and p.res < C.MAX_RESERVE \
+                if it["type"] == "ammo" and not it.get("y") and it["lv"] == p.lv and p.res < C.MAX_RESERVE \
                         and math.hypot(p.x - it["x"], p.z - it["z"]) < 1.7:
                     p.res = min(C.MAX_RESERVE, p.res + C.AMMO_PICKUP)
                     del self.items[it["id"]]
@@ -819,7 +874,7 @@ class World:
         ps = [(p.x, p.z) for p in self.alive() if p.lv == lv]
         vx, vz = self._vent(lv, far_from=ps, min_d=18.0)
         roll = self.rng.random()
-        kind = 3 if (lv >= 1 and roll < 0.15 and self.diff["count"] >= 1.0) else (1 if roll < 0.5 else 0)
+        kind = 3 if (lv >= 1 and roll < 0.15 and self.diff["proto"]) else (1 if roll < 0.5 else 0)
         self._add_robot(kind, lv, vx, vz, goal=pc)
         self.events.append(["hunt", lv])
 
@@ -1122,8 +1177,8 @@ class World:
     def full_state(self):
         return {
             "d": [[1 if d["open"] else 0, 1 if d["locked"] else 0] for d in self.doors],
-            "c": [1 if c["open"] else 0 for c in self.conts],
-            "it": [[i["id"], ICODE[i["type"]], r2(i["x"]), r2(i["z"]), i["lv"]] for i in self.items.values()],
+            "c": [[1 if c["open"] else 0, ICODE.get(c["loot"], 0) if c["loot"] != "ROBOT" else 0] for c in self.conts],
+            "it": [[i["id"], ICODE[i["type"]], r2(i["x"]), r2(i["z"]), i["lv"], r2(i.get("y", 0))] for i in self.items.values()],
         }
 
     def client_info(self):
@@ -1188,6 +1243,11 @@ class World:
                 fo = [4, ident, 1 if d["open"] else 0, lk]
             elif kind == 5:
                 fo = [5, ident]
+            elif kind == 8:
+                c = self.conts[ident]
+                fo = [8, ident, ICODE.get(c["loot"], 0) if c["loot"] else 0]
+            elif kind == 9:
+                fo = [9, 0]
             elif kind == 6:
                 it = self.items.get(ident)
                 fo = [6, ident, ICODE[it["type"]]] if it else 0

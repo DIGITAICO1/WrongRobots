@@ -48,9 +48,9 @@ WAVE_INTERVAL = 15.0
 
 # Zorluk: 0 kolay, 1 normal, 2 kabus
 DIFF = (
-    {"speed": 0.82, "count": 0.7, "dmg": 0.7, "hunt": 200.0},
-    {"speed": 1.0, "count": 1.0, "dmg": 1.0, "hunt": 140.0},
-    {"speed": 1.15, "count": 1.4, "dmg": 1.3, "hunt": 90.0},
+    {"speed": 0.86, "count": 0.72, "dmg": 0.8, "hunt": 175.0, "proto": False},
+    {"speed": 0.93, "count": 0.88, "dmg": 0.9, "hunt": 150.0, "proto": True},
+    {"speed": 1.15, "count": 1.4, "dmg": 1.3, "hunt": 90.0, "proto": True},
 )
 
 # Konuşma (banter) senaryoları: istemci tablolarındaki sayılarla eşleşmeli

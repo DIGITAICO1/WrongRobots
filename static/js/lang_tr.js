@@ -47,12 +47,14 @@ export default {
   steps: ["Enerjiyi geri getir", "1. kata çık", "Kırmızı kartı bul", "Kilitlenmeyi kaldır", "2. kata çık", "Kill switch'i indir", "Silme anahtarını terminale götür", "Terminali koru"],
   mission: { title: "GÖREV", light: "Bir el feneri bul", meters: "{n} m", via_lift: "{n} m (asansör)", inv: "ENVANTER", inv_hint: "1-2-3 / tekerlek: seç · Q: kullan · G: bırak", map_hint: "M: büyük harita", done: "tamam" },
   prompt: {
+    take: "E: {item} al", cam: "E: güvenlik kameraları", search: "E: ara",
     revive: "E (basılı tut): {name} adlı oyuncuyu diriltmek", insert: "E: {item} tak", hold: "E (basılı tut): {task}", terminal_in: "E: silme anahtarını tak",
     lift: "E: asansörü kullan", door_open: "E: kapıyı aç", door_close: "E: kapıyı kapat", door_locked: "Kilitli: {item} gerekli",
     container: "E: aç", item: "E: {item} al", note: "E: notu oku", close_note: "E: kapat", need: "Eksik: {item}",
   },
   task: { generator: "Jeneratör", console: "Kilitlenmeyi kaldır", download: "Kill switch indir", terminal: "Virüsü sil" },
   msg: {
+    ammo_full: "Cephane dolu",
     full: "Envanter dolu (G ile bir şey bırak)", have_light: "Zaten bir el fenerin var",
     need_light: "Önce bir el feneri bulmalısın", bat_full: "Pil zaten dolu", hp_full: "Canın zaten dolu",
     cant_use: "Bunu kullanamazsın. Kapıda ya da makinede E ile kullan", bat_dead: "El feneri pili bitti!",
@@ -74,6 +76,7 @@ export default {
   lift: { title: "ASANSÖR", hint: "Kat seçmek için 1, 2 veya 3'e bas · İptal için Esc", f0: "B1  Bodrum", f1: "1K  Üretim", f2: "2K  Kontrol", here: "(buradasın)" },
   item: { flashlight: "El feneri", battery: "Pil", medkit: "İlk yardım", fuse: "Sigorta", card_a: "Kırmızı kart", card_b: "Mavi kart", wipekey: "Silme anahtarı", ammo: "EMP mühimmatı" },
   room: {
+    "l0.cam": "GÜVENLİK ODASI", "l1.cam": "GÜVENLİK MASASI", "l2.cam": "GÜVENLİK ODASI",
     "l0.locker": "SOYUNMA ODASI", "l0.pump": "POMPA İSTASYONU", "l0.motor": "MOTOR ODASI", "l0.boiler": "KAZAN DAİRESİ",
     "l0.storage": "DEPO KAFESİ", "l0.maint": "BAKIM", "l0.lobby": "ASANSÖR",
     "l1.lobby": "ASANSÖR", "l1.hall": "MONTAJ SALONU", "l1.cafe": "KAFETERYA", "l1.bay": "ŞARJ İSTASYONU",
@@ -81,6 +84,7 @@ export default {
     "l2.lobby": "ASANSÖR", "l2.hall": "YÖNETİM HOLÜ", "l2.arch": "ARŞİV", "l2.srv": "SUNUCU ODASI",
     "l2.ctrl": "KONTROL ODASI", "l2.board": "TOPLANTI ODASI",
   },
+  cams: { title: "GÜVENLİK // CANLI KAMERALAR", hint: "1-2-3: kat · E / Esc: kapat", clear: "TEMİZ", motion: "HAREKET", hostile: "{n} DÜŞMAN", rec: "KAYIT", floor: "KAT" },
   map: { title: "FABRİKA HARİTASI", hint: "M: kapat", level: "KAT", you: "sen" },
   end: { player: "Oyuncu", robots: "Robot", revives: "Diriltme", status: "Durum", alive: "Hayatta", down: "Yaralı", lost: "Kayıp",
     summary: "{r} robot etkisiz hale getirildi · Süre {t}", timer: "{n} sn sonra lobiye dönülüyor", to_lobby: "Lobiye dön" },

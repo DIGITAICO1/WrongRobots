@@ -4,7 +4,7 @@ Kat 0: Bodrum  (soyunma odası, pompa, motor odası + jeneratör, kazan, depo, b
 Kat 1: Üretim  (montaj salonu, kafeterya, şarj istasyonu, güvenlik ofisi, lavabo, dinlenme)
 Kat 2: Kontrol (yönetim holü, arşiv, sunucu odası, kontrol odası + terminal, toplantı odası)
 
-Hücre karakterleri:  # duvar  . zemin  x kasa  M makine  r raf/rack  p kolon  c dolap/sandık
+Hücre karakterleri:  # duvar  . zemin  x kasa  M makine  r raf/rack  p kolon  c dolap/sandık  S güvenlik masası
                      T görev istasyonu  d kapı  k kartlı kapı  g elektrik kapısı  L asansör
 """
 import random
@@ -14,7 +14,7 @@ CS = 4.0
 WALL_H = 3.6
 LIFT = (16, 2)
 
-STATIC_SOLID = set("#xMrpT")   # dolap/sandık hücreleri katı değil: yalnızca küçük bir kutu çarpar (cont_box)
+STATIC_SOLID = set("#xMrpTS")   # dolap/sandık hücreleri katı değil: yalnızca küçük bir kutu çarpar (cont_box)
 DOOR_CHARS = set("dkg")
 
 # eşya türleri
@@ -27,11 +27,11 @@ def _lv0():
         "rooms": {
             "locker": (1, 19, 8, 26), "pump": (13, 17, 22, 26), "motor": (11, 5, 26, 13),
             "boiler": (27, 17, 37, 26), "storage": (28, 5, 37, 13), "maint": (1, 5, 6, 13),
-            "lobby": (14, 1, 18, 3),
+            "lobby": (14, 1, 18, 3), "cam": (20, 1, 26, 3),
         },
-        "corridors": [(9, 22, 12, 22), (17, 14, 17, 16), (23, 22, 26, 22), (32, 14, 32, 16),
+        "corridors": [(19, 2, 19, 2), (9, 22, 12, 22), (17, 14, 17, 16), (23, 22, 26, 22), (32, 14, 32, 16),
                       (27, 9, 27, 9), (7, 9, 10, 9), (4, 14, 4, 18), (16, 4, 16, 4)],
-        "doors": [(9, 22, "d", None), (17, 15, "d", None), (23, 22, "d", None), (32, 15, "d", None),
+        "doors": [(19, 2, "d", None), (9, 22, "d", None), (17, 15, "d", None), (23, 22, "d", None), (32, 15, "d", None),
                   (27, 9, "d", None), (7, 9, "d", None), (4, 16, "d", None), (16, 4, "g", None)],
         "props": (
             [("x", c) for c in [(6, 24), (7, 24), (7, 25), (6, 25), (22, 12), (15, 6), (36, 22), (37, 24)]]
@@ -50,11 +50,12 @@ def _lv0():
                (1, 6, "locker", "fuse"), (1, 7, "locker", "battery"),
                (22, 18, "chest", "medkit"), (13, 25, "locker", "battery"),
                (36, 6, "chest", "fuse"), (28, 12, "locker", "ROBOT"), (37, 12, "chest", "ammo"),
-               (37, 18, "chest", "battery"), (26, 6, "locker", "ammo")]
+               (37, 18, "chest", "battery"), (26, 6, "locker", "ammo"), (26, 2, "locker", "battery")]
         ),
-        "items": [("fuse", (35, 24)), ("ammo", (6, 22)), ("ammo", (20, 11)), ("ammo", (31, 21))],
+        "items": [("fuse", (35, 24))],
+        "cams": [(23, 1), (24, 1)],
         "tasks": [{"pos": (18, 9), "type": "insert", "key": "generator", "need": "fuse", "n": 3, "secs": 0}],
-        "bodies": [(2, 9, 0), (20, 24, 1), (14, 10, 2), (35, 24, 3), (30, 10, 0), (8, 24, 2)],
+        "bodies": [(22, 3, 1), (2, 9, 0), (20, 24, 1), (14, 10, 2), (35, 24, 3), (30, 10, 0), (8, 24, 2)],
         "notes": [(5, 25, 0), (21, 20, 1), (28, 25, 2)],
         "vents": [(20, 10), (14, 25), (31, 10), (30, 23), (4, 7), (16, 6), (24, 10)],
         "spawns": [(2, 24), (3, 24), (4, 24), (2, 25), (3, 25), (4, 25)],
@@ -69,11 +70,11 @@ def _lv0():
 def _lv1():
     return {
         "rooms": {
-            "lobby": (14, 1, 18, 3), "hall": (8, 5, 30, 13), "cafe": (1, 5, 6, 13), "bay": (12, 17, 28, 26),
+            "lobby": (14, 1, 18, 3), "cam": (20, 1, 26, 3), "hall": (8, 5, 30, 13), "cafe": (1, 5, 6, 13), "bay": (12, 17, 28, 26),
             "sec": (32, 5, 37, 13), "wash": (1, 17, 10, 26), "brk": (31, 17, 37, 26),
         },
-        "corridors": [(16, 4, 16, 4), (7, 9, 7, 9), (19, 14, 19, 16), (31, 9, 31, 9), (11, 22, 11, 22), (29, 22, 30, 22)],
-        "doors": [(16, 4, "d", None), (7, 9, "d", None), (19, 15, "d", None), (31, 9, "k", "card_a"),
+        "corridors": [(19, 2, 19, 2), (16, 4, 16, 4), (7, 9, 7, 9), (19, 14, 19, 16), (31, 9, 31, 9), (11, 22, 11, 22), (29, 22, 30, 22)],
+        "doors": [(19, 2, "d", None), (16, 4, "d", None), (7, 9, "d", None), (19, 15, "d", None), (31, 9, "k", "card_a"),
                   (11, 22, "d", None), (30, 22, "d", None)],
         "props": (
             [("M", (x, z)) for z in (7, 11) for x in list(range(10, 17)) + list(range(22, 29))]
@@ -87,10 +88,11 @@ def _lv1():
                   (30, 5, "chest", "ammo"), (37, 12, "chest", "card_b"), (32, 12, "locker", "medkit"),
                   (1, 24, "locker", "battery"), (1, 25, "locker", "medkit"), (10, 25, "locker", "ROBOT"),
                   (37, 18, "chest", "ammo"), (37, 24, "locker", "battery"), (31, 25, "locker", "ROBOT"),
-                  (28, 18, "chest", "battery"), (12, 26, "locker", "medkit")],
-        "items": [("ammo", (20, 10)), ("ammo", (3, 6)), ("ammo", (22, 22))],
+                  (28, 18, "chest", "battery"), (12, 26, "locker", "medkit"), (26, 2, "locker", "medkit")],
+        "items": [],
+        "cams": [(23, 1), (24, 1)],
         "tasks": [{"pos": (36, 6), "type": "hold", "key": "console", "need": None, "n": 0, "secs": 14}],
-        "bodies": [(12, 9, 1), (24, 9, 2), (29, 6, 0), (2, 10, 3), (17, 20, 1), (21, 24, 2), (34, 24, 0),
+        "bodies": [(21, 2, 2), (12, 9, 1), (24, 9, 2), (29, 6, 0), (2, 10, 3), (17, 20, 1), (21, 24, 2), (34, 24, 0),
                    (4, 22, 3), (33, 11, 2)],
         "notes": [(9, 10, 3), (36, 11, 4), (2, 25, 5)],
         "vents": [(20, 9), (10, 13), (28, 12), (20, 22), (14, 22), (34, 22), (33, 9), (4, 12), (5, 22)],
@@ -106,11 +108,11 @@ def _lv1():
 def _lv2():
     return {
         "rooms": {
-            "lobby": (14, 1, 18, 3), "hall": (10, 5, 28, 12), "arch": (1, 5, 8, 13), "srv": (30, 5, 38, 13),
+            "lobby": (14, 1, 18, 3), "cam": (20, 1, 26, 3), "hall": (10, 5, 28, 12), "arch": (1, 5, 8, 13), "srv": (30, 5, 38, 13),
             "ctrl": (12, 16, 28, 24), "board": (30, 17, 38, 24),
         },
-        "corridors": [(16, 4, 16, 4), (9, 9, 9, 9), (29, 9, 29, 9), (19, 13, 19, 15), (29, 20, 29, 20)],
-        "doors": [(16, 4, "d", None), (9, 9, "d", None), (29, 9, "k", "card_b"), (19, 14, "d", None),
+        "corridors": [(19, 2, 19, 2), (16, 4, 16, 4), (9, 9, 9, 9), (29, 9, 29, 9), (19, 13, 19, 15), (29, 20, 29, 20)],
+        "doors": [(19, 2, "d", None), (16, 4, "d", None), (9, 9, "d", None), (29, 9, "k", "card_b"), (19, 14, "d", None),
                   (29, 20, "d", None)],
         "props": (
             [("p", c) for c in [(13, 7), (25, 7), (13, 10), (25, 10), (17, 20), (23, 20)]]
@@ -122,11 +124,12 @@ def _lv2():
         "conts": [(2, 5, "chest", "battery"), (8, 13, "locker", "medkit"), (10, 5, "locker", "battery"),
                   (28, 5, "chest", "ammo"), (38, 12, "locker", "ROBOT"), (30, 5, "chest", "battery"),
                   (12, 17, "chest", "medkit"), (28, 24, "locker", "ROBOT"), (38, 18, "chest", "ammo"),
-                  (30, 24, "locker", "medkit"), (38, 24, "locker", "ROBOT")],
-        "items": [("ammo", (20, 8)), ("ammo", (21, 23)), ("ammo", (34, 9))],
+                  (30, 24, "locker", "medkit"), (38, 24, "locker", "ROBOT"), (26, 2, "locker", "battery")],
+        "items": [],
+        "cams": [(23, 1), (24, 1)],
         "tasks": [{"pos": (37, 9), "type": "hold", "key": "download", "need": None, "n": 0, "secs": 25},
                   {"pos": (20, 24), "type": "terminal", "key": "terminal", "need": "wipekey", "n": 1, "secs": 35}],
-        "bodies": [(14, 8, 0), (24, 11, 1), (19, 6, 2), (4, 9, 3), (7, 9, 0), (33, 9, 1), (36, 11, 2),
+        "bodies": [(25, 3, 3), (14, 8, 0), (24, 11, 1), (19, 6, 2), (4, 9, 3), (7, 9, 0), (33, 9, 1), (36, 11, 2),
                    (20, 19, 3), (15, 23, 1), (34, 23, 2)],
         "notes": [(2, 12, 6), (36, 9, 7), (37, 22, 8)],
         "vents": [(20, 8), (12, 10), (26, 7), (34, 10), (16, 20), (26, 22), (34, 22), (4, 12)],
@@ -164,6 +167,8 @@ def _build_level(idx, spec):
         put(ch, c, "prop")
     for x, z, kind, loot in spec["conts"]:
         put("c", (x, z), "container")
+    for c in spec.get("cams", []):
+        put("S", c, "cam")
     for t in spec["tasks"]:
         put("T", t["pos"], "task")
     for x, z, kind, need in spec["doors"]:
@@ -189,7 +194,17 @@ def _build_level(idx, spec):
             for x in range(x0, x1 + 1):
                 if rows[z][x] == "." and rnd.random() < dens:
                     puddles.append((x, z))
+    # raf eşyaları: cephane/pil/ilk yardım rafların üzerinde durur (E ile alınır)
+    racks = [(x, z) for z in range(H) for x in range(W) if rows[z][x] == "r"]
+    rr = random.Random(8100 + idx)
+    rr.shuffle(racks)
+    shelf = []
+    types = ["ammo", "ammo", "ammo", "battery", "medkit"]
+    rr.shuffle(types)
+    for typ, (x, z) in zip(types, racks):
+        shelf.append((typ, x, z, rr.choice((1.0, 1.7))))
     out = dict(spec)
+    out["shelf"] = shelf
     out["idx"] = idx
     out["rows"] = ["".join(r) for r in rows]
     out["puddle_cells"] = puddles
@@ -238,4 +253,19 @@ def cont_box(rows, cx, cz, kind):
     mx = (cx + 0.5) * CS - fx * (CS / 2 - pad)
     mz = (cz + 0.5) * CS - fz * (CS / 2 - pad)
     hx, hz = (length / 2, depth / 2) if fz != 0 else (depth / 2, length / 2)
+    return (mx - hx, mz - hz, mx + hx, mz + hz)
+
+
+# ---- raf çarpışma kutusu (istemci shared.js rackBox ile aynı): raf hücrenin ortasında ince bir şerit
+RACK_LONG, RACK_DEPTH = 3.68, 0.6
+
+
+def rack_long_x(rows, cx, cz):
+    """Raf uzun ekseni x boyunca mı? (yanında başka raf varsa evet)"""
+    return (cx > 0 and rows[cz][cx - 1] == "r") or (cx + 1 < len(rows[0]) and rows[cz][cx + 1] == "r")
+
+
+def rack_box(rows, cx, cz):
+    mx, mz = (cx + 0.5) * CS, (cz + 0.5) * CS
+    hx, hz = (RACK_LONG / 2, RACK_DEPTH / 2) if rack_long_x(rows, cx, cz) else (RACK_DEPTH / 2, RACK_LONG / 2)
     return (mx - hx, mz - hz, mx + hx, mz + hz)

@@ -617,6 +617,11 @@ class Game {
       if (e.repeat) return;
       this.keys.add(c);
       if (!S.locked) return;
+      if (this.camOpen) {   // güvenlik kameraları: 1-2-3 kat seçer
+        const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[c];
+        if (n !== undefined) { this.camFloor = n; snd.uiTick(); e.preventDefault(); return; }
+        if (c === "Escape" || c === "KeyE") { this.closeCams(); return; }
+      }
       if (this.liftOpen) {   // asansör paneli açıkken 1-2-3 kat seçer
         const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[c];
         if (n !== undefined) { this.chooseFloor(n); e.preventDefault(); return; }
@@ -625,8 +630,10 @@ class Game {
       if (c === "KeyE") {
         if (this.noteOpen) { this.closeNote(); return; }   // not açıkken ikinci E notu kapatır
         if (this.liftOpen) { this.closeLift(); return; }
+        if (this.camOpen) { this.closeCams(); return; }
         if (this.st !== 0 || !this.went) return;
         if (this.fo && this.fo[0] === 3) { this.openLift(); return; }
+        if (this.fo && this.fo[0] === 9) { this.openCams(); return; }
         net.send({ t: "use" });
         this.setHold(true);
       } else if (c === "KeyF") this.toggleLight();
@@ -737,6 +744,89 @@ class Game {
     $("lift").classList.add("hidden");
   }
 
+  // ---------------------------------------------------------------- güvenlik kameraları
+  openCams() {
+    this.camOpen = true;
+    this.camFloor = this.lv;
+    $("cams-title").textContent = t("cams.title");
+    $("cams-hint").textContent = t("cams.hint");
+    $("cams").classList.remove("hidden");
+    snd.bootUp && snd.uiTick();
+    this.camCtx = $("cams-cv").getContext("2d");
+  }
+
+  closeCams() {
+    this.camOpen = false;
+    $("cams").classList.add("hidden");
+  }
+
+  paintCams(time) {
+    const c = this.camCtx, cv = $("cams-cv");
+    if (!c) return;
+    const W = cv.width, H = cv.height, lvl = this.map.levels[this.camFloor];
+    const U = 14, ox = 8, oy = 8;
+    c.fillStyle = "#020604"; c.fillRect(0, 0, W, H);
+    // kat
+    for (let z = 0; z < lvl.rows.length; z++) for (let x = 0; x < lvl.rows[0].length; x++) {
+      const ch = lvl.rows[z][x];
+      if (ch === "#") continue;
+      c.fillStyle = ch === "." || ch === "L" ? "#0c2a18" : "#164a2a";
+      c.fillRect(ox + x * U, oy + z * U, U - 1, U - 1);
+    }
+    // odalar + düşman sayısı
+    const rooms = lvl.rooms.map((r) => {
+      let n = 0;
+      for (const rb of this.robots.values()) {
+        if (rb.lv !== this.camFloor) continue;
+        const cx = Math.floor(rb.x / CS), cz = Math.floor(rb.z / CS);
+        if (cx >= r.r[0] && cx <= r.r[2] && cz >= r.r[1] && cz <= r.r[3]) n++;
+      }
+      return { r, n };
+    });
+    c.font = "bold 11px monospace";
+    for (const { r, n } of rooms) {
+      const x0 = ox + r.r[0] * U, z0 = oy + r.r[1] * U, w = (r.r[2] - r.r[0] + 1) * U, h = (r.r[3] - r.r[1] + 1) * U;
+      c.strokeStyle = n ? `rgba(255,70,50,${0.6 + 0.4 * Math.sin(time * 6)})` : "rgba(57,255,106,.45)";
+      c.lineWidth = n ? 2 : 1;
+      c.strokeRect(x0, z0, w, h);
+      if (n) { c.fillStyle = "rgba(255,50,40,.12)"; c.fillRect(x0, z0, w, h); }
+      c.fillStyle = n ? "#ff6a5a" : "#39ff6a";
+      c.fillText(t("room." + r.k), x0 + 4, z0 + 12, w - 6);
+    }
+    // robotlar (kırmızı), ekip (renkli)
+    for (const rb of this.robots.values()) {
+      if (rb.lv !== this.camFloor) continue;
+      const px = ox + (rb.x / CS) * U, pz = oy + (rb.z / CS) * U;
+      const rr = 3 + (rb.kind >= 2 ? 3 : 0) + 1.5 * Math.sin(time * 8 + rb.id);
+      c.fillStyle = "#ff3a2a"; c.shadowColor = "#ff3a2a"; c.shadowBlur = 10;
+      c.beginPath(); c.arc(px, pz, rr, 0, 7); c.fill();
+      c.shadowBlur = 0;
+    }
+    for (const p of this.pl.values()) {
+      if (p.lv !== this.camFloor || (p.flags & 8)) continue;
+      const px = ox + (p.x / CS) * U, pz = oy + (p.z / CS) * U;
+      c.fillStyle = p.id === this.myId ? "#ffffff" : "#8fe3ff";
+      c.fillRect(px - 3, pz - 3, 6, 6);
+    }
+    // sağ sütun: oda listesi
+    const sx = ox + lvl.rows[0].length * U + 16;
+    c.fillStyle = "#39ff6a"; c.font = "bold 13px monospace";
+    c.fillText(`${t("cams.floor")} ${["B1", "1F", "2F"][this.camFloor]}`, sx, 24);
+    c.font = "11px monospace";
+    rooms.forEach(({ r, n }, i) => {
+      const y = 48 + i * 34;
+      c.fillStyle = n ? "#ff6a5a" : "#39ff6a";
+      c.fillText(t("room." + r.k), sx, y, 190);
+      c.fillStyle = n ? "#ff3a2a" : "#2a8a4a";
+      c.fillText(n ? t("cams.hostile", { n }) : t("cams.clear"), sx, y + 14);
+    });
+    // tarama çizgisi + parazit
+    const sy = (time * 120) % H;
+    c.fillStyle = "rgba(57,255,106,.08)"; c.fillRect(0, sy, W, 18);
+    for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(120,255,160,${Math.random() * 0.08})`; c.fillRect(Math.random() * W, Math.random() * H, 30 + Math.random() * 60, 1); }
+    $("cams-rec").textContent = `● ${t("cams.rec")}  ${new Date().toTimeString().slice(0, 8)}`;
+  }
+
   chooseFloor(n) {
     if (n === this.lv) { this.closeLift(); return; }
     net.send({ t: "lift", to: n });
@@ -757,7 +847,7 @@ class Game {
     const body = $("brief-text");
     body.textContent = "";
     brief.slice(1).forEach((x) => body.appendChild(el("p", "", x)));
-    for (const id of ["end", "note", "down", "radio", "banner", "lift", "travel", "bigmap"]) $(id).classList.add("hidden");
+    for (const id of ["end", "note", "down", "radio", "banner", "lift", "travel", "bigmap", "cams"]) $(id).classList.add("hidden");
     $("brief").classList.remove("hidden");
     $("chat").classList.add("ingame");
     $("chatin").placeholder = t("ui.chat_game_ph");
@@ -1130,7 +1220,7 @@ class Game {
       if (this.st === 1) {
         $("down-text").textContent = t("hud.down_text", { n: Math.ceil(this.downT) });
         $("down-bar").style.width = Math.round(this.revive * 100) + "%";
-        this.closeNote(); this.closeLift();
+        this.closeNote(); this.closeLift(); this.closeCams();
       }
       if (this.st === 2 && this.spec === null) this.cycleSpec();
     }
@@ -1140,7 +1230,7 @@ class Game {
 
   applyFull(fs) {
     fs.d.forEach((d, i) => this.world.setDoor(i, d[0], d[1]));
-    fs.c.forEach((c, i) => this.world.setCont(i, c));
+    fs.c.forEach((c, i) => this.world.setCont(i, c[0], c[1]));
     this.world.syncItems(fs.it);
   }
 
@@ -1176,10 +1266,11 @@ class Game {
         const d = this.world.doors[ev[1]];
         if (d && d.lv === this.lv) snd.door(snd.spatial(this.dist(d.x, d.z), 30), this.pan(d.x, d.z));
       } else if (k === "copen") {
-        this.world.setCont(ev[1], 1);
+        this.world.setCont(ev[1], 1, ev[3]);
         const c = this.world.conts[ev[1]];
         if (c && c.lv === this.lv) snd.locker(snd.spatial(this.dist(c.obj.position.x, c.obj.position.z), 25), this.pan(c.obj.position.x, c.obj.position.z));
-      } else if (k === "iadd") this.world.addItem(ev[1], ev[2], ev[3], ev[4], ev[5]);
+      } else if (k === "ctake") this.world.setContLoot(ev[1], 0);
+      else if (k === "iadd") this.world.addItem(ev[1], ev[2], ev[3], ev[4], ev[5], ev[6] || 0);
       else if (k === "irem") this.world.removeItem(ev[1]);
       else if (k === "pick") {
         if (ev[1] === this.myId) {
@@ -1413,6 +1504,7 @@ class Game {
 
     this.moveLocal(dt);
     if (this.liftOpen && !(this.fo && this.fo[0] === 3)) this.closeLift();
+    if (this.camOpen && !(this.fo && this.fo[0] === 9)) this.closeCams();
 
     // ateş
     this.fireCd = Math.max(0, this.fireCd - dt);
@@ -1503,6 +1595,7 @@ class Game {
     // dünya
     this.world.tick(dt, this.time);
     this.updateCamera(dt);
+    if (this.camOpen) this.paintCams(this.time);
     this.world.updateLamps(this.camera.position.x, this.camera.position.z, this.time, this.obj.pw, this.blackout > 0);
 
     // ses: adımlar (suda şapırtı), kalp atışı
@@ -1578,7 +1671,7 @@ class Game {
     let text = "";
     const fo = this.fo;
     if (this.noteOpen) text = "";
-    else if (this.st === 0 && this.went && fo && !this.liftOpen) {
+    else if (this.st === 0 && this.went && fo && !this.liftOpen && !this.camOpen) {
       const k = fo[0];
       if (k === 1) text = t("prompt.revive", { name: this.nameOf(fo[1]) });
       else if (k === 2) {
@@ -1593,6 +1686,8 @@ class Game {
         if (fo[3]) text = fo[3] === 99 ? t("msg.locked") : t("prompt.door_locked", { item: t("item." + ICODE_NAME[fo[3]]) });
         else text = fo[2] ? t("prompt.door_close") : t("prompt.door_open");
       } else if (k === 5) text = t("prompt.container");
+      else if (k === 8) text = t("prompt.take", { item: t("item." + ICODE_NAME[fo[2]]) });
+      else if (k === 9) text = t("prompt.cam");
       else if (k === 6) text = t("prompt.item", { item: t("item." + ICODE_NAME[fo[2]]) });
       else if (k === 7) text = t("prompt.note");
     }
@@ -1684,7 +1779,7 @@ class Game {
     this.closeChat();
     $("subs").textContent = "";
     $("flashfx").style.opacity = "0";
-    for (const id of ["brief", "end", "note", "down", "radio", "banner", "pause", "lift", "travel", "bigmap"]) $(id).classList.add("hidden");
+    for (const id of ["brief", "end", "note", "down", "radio", "banner", "pause", "lift", "travel", "bigmap", "cams"]) $(id).classList.add("hidden");
     disposeScene(this.scene);
     this.scene.clear();
     S.locked = false;

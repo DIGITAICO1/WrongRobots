@@ -2,7 +2,7 @@
 import heapq
 import math
 
-from .levels import CS, STATIC_SOLID, W as LW, H as LH, cont_box
+from .levels import CS, STATIC_SOLID, W as LW, H as LH, cont_box, rack_box
 
 
 class GameMap:
@@ -17,8 +17,12 @@ class GameMap:
         self.puddles = set(level["puddle_cells"])
         self.floor_cells = []
         self.boxes = [cont_box(self.rows, c[0], c[1], c[2]) for c in level.get("conts", [])]
+        self.rackcell = set()
         for cz, row in enumerate(self.rows):
             for cx, ch in enumerate(row):
+                if ch == "r":
+                    self.rackcell.add((cx, cz))
+                    self.boxes.append(rack_box(self.rows, cx, cz))
                 i = cz * self.W + cx
                 if ch in STATIC_SOLID:
                     self.static[i] = 1
@@ -58,7 +62,7 @@ class GameMap:
         z0 = int(math.floor((z - r) / CS)); z1 = int(math.floor((z + r) / CS))
         for cz in range(z0, z1 + 1):
             for cx in range(x0, x1 + 1):
-                if self.is_solid(cx, cz):
+                if self.is_solid(cx, cz) and (cx, cz) not in self.rackcell:
                     return True
         for (bx0, bz0, bx1, bz1) in self.boxes:
             qx = min(max(x, bx0), bx1)
