@@ -181,7 +181,7 @@ input:focus { border-color: var(--warn); }
 #lift-btns .btn { text-align: left; font-family: var(--mono); font-size: 15px; display: flex; justify-content: space-between; }
 #lift-btns .btn.here { opacity: .5; }
 #lift-hint, #bigmap-hint { color: var(--dim); font-size: 12px; font-family: var(--mono); }
-#bigmap .card { max-width: 900px; }
+#bigmap .card { max-width: min(1180px, 96vw); }
 #bigmap-cv { width: 100%; height: auto; display: block; background: #050607; border: 1px solid var(--line); image-rendering: auto; }
 #prompt { white-space: nowrap; }
 

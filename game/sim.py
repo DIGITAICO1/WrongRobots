@@ -80,8 +80,11 @@ class World:
         self.next_rid = 1
         self.power = False
         self.f2 = False
+        self.f3 = False
+        self.f4 = False
         self.sec_open = False
         self.max_lv = 0
+        self._lift_radio = set()
         self.tp = 0.0
         self.wipe_started = False
         self.hunt_t = self.diff["hunt"]
@@ -151,6 +154,8 @@ class World:
             for k in range(total):
                 roll = self.rng.random()
                 kind = 2 if (i >= 1 and roll < 0.12) else (1 if roll < 0.32 else 0)
+                if i >= 3 and self.diff["proto"] and roll > 0.88:
+                    kind = 3
                 for c in cells:
                     x, z = GameMap.center(*c)
                     if all(math.hypot(x - px, z - pz) > 8.0 for px, pz in placed):
@@ -622,8 +627,8 @@ class World:
         if not self.power:
             self._msg(p, "lift_off")
             return
-        if to == 2 and not self.f2:
-            self._msg(p, "lift_locked")
+        if (to >= 2 and not self.f2) or (to >= 3 and not self.f3) or (to >= 4 and not self.f4):
+            self._msg(p, "lift_locked" if to == 2 else "lift_locked" + str(to))
             return
         p.trav = C.LIFT_SECONDS
         p.trav_to = to
@@ -744,12 +749,9 @@ class World:
         p.fix = True
         p.last_inp = time.monotonic()
         self.events.append(["lift", p.id, p.lv, 1])
-        if p.lv == 1 and not getattr(self, "_r1", False):
-            self._r1 = True
-            self.events.append(["radio", "lift1"])
-        if p.lv == 2 and not getattr(self, "_r2", False):
-            self._r2 = True
-            self.events.append(["radio", "lift2"])
+        if p.lv >= 1 and p.lv not in self._lift_radio:
+            self._lift_radio.add(p.lv)
+            self.events.append(["radio", "lift" + str(p.lv)])
 
     def _holds(self, dt):
         revived = set()
@@ -804,8 +806,12 @@ class World:
             self.f2 = True
             self.events.append(["radio", "console"])
         elif t["key"] == "download":
+            self.f3 = True
             self.events.append(["radio", "download"])
             self._add_item("wipekey", t["x"] - 3.0, t["z"], t["lv"])
+        elif t["key"] == "relay":
+            self.f4 = True
+            self.events.append(["radio", "relay"])
         elif t["key"] == "terminal":
             self.tp = 1.0
 
@@ -841,7 +847,7 @@ class World:
         scare_kind = kind
         if kind == "lights":
             vx, vz = self._vent(lv, near=(zx, zz))
-            rk = 3 if lv == 1 else 1
+            rk = 3 if lv >= 1 else 1
             self._add_robot(rk, lv, vx, vz, goal=(zx, zz))
         elif kind == "bang":
             self._noise(lv, zx, zz, 28)
@@ -1154,10 +1160,14 @@ class World:
         return f
 
     def objective(self):
-        """(hedef numarası, sayı/yüzde)"""
+        """(hedef numarası, sayı/yüzde)
+
+        0 jeneratör, 1 kat 1'e çık, 2 kırmızı kart, 3 kilitlenmeyi kaldır, 4 kat 2'ye çık, 5 indirme, 6 kat 3'e çık,
+        7 röleyi çalıştır, 8 kat 4'e çık, 9 silme anahtarını terminale götür, 10 terminali savun."""
         gen = self.tasks[0]
         term = next(t for t in self.tasks if t["key"] == "terminal")
         dl = next(t for t in self.tasks if t["key"] == "download")
+        rl = next(t for t in self.tasks if t["key"] == "relay")
         if not self.power:
             return 0, gen["count"]
         if self.max_lv < 1:
@@ -1170,9 +1180,15 @@ class World:
             return 4, 0
         if not dl["done"]:
             return 5, 0
-        if term["count"] == 0:
+        if self.max_lv < 3:
             return 6, 0
-        return 7, int(term["prog"] * 100)
+        if not rl["done"]:
+            return 7, 0
+        if self.max_lv < 4:
+            return 8, 0
+        if term["count"] == 0:
+            return 9, 0
+        return 10, int(term["prog"] * 100)
 
     def full_state(self):
         return {
@@ -1208,7 +1224,7 @@ class World:
                    r2(p.y), p.lv, p.hand_code()] for p in self.players.values()],
             "r": [[r.id, r.kind, r2(r.x), r2(r.z), r2(r.ry), r.state, r.hp, r.lv] for r in self.robots],
             "o": {
-                "pw": 1 if self.power else 0, "f2": 1 if self.f2 else 0, "ob": ob, "obn": obn,
+                "pw": 1 if self.power else 0, "f2": 1 if self.f2 else 0, "f3": 1 if self.f3 else 0, "f4": 1 if self.f4 else 0, "ob": ob, "obn": obn,
                 "tk": [[round(t["prog"], 3), t["count"], 1 if t["done"] else 0] for t in self.tasks],
                 "tp": round(self.tasks[-1]["prog"], 3),
             },

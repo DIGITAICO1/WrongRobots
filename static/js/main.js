@@ -438,7 +438,7 @@ function endGame() {
   if (G) { G.destroy(); G = null; }
 }
 
-const FLOOR_LABELS = ["B1", "1F", "2F"];
+const FLOOR_LABELS = ["B1", "1F", "2F", "3F", "4F"];
 const ITEM_NEED = { generator: "fuse", terminal: "wipekey" };
 const ICODE_NAME = ITEM_NAMES;
 
@@ -642,12 +642,12 @@ class Game {
       this.keys.add(c);
       if (!S.locked) return;
       if (this.camOpen) {   // güvenlik kameraları: 1-2-3 kat seçer
-        const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[c];
+        const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3, Numpad5: 4 }[c];
         if (n !== undefined) { this.camFloor = n; snd.uiTick(); e.preventDefault(); return; }
         if (c === "Escape" || c === "KeyE") { this.closeCams(); return; }
       }
       if (this.liftOpen) {   // asansör paneli açıkken 1-2-3 kat seçer
-        const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[c];
+        const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3, Numpad5: 4 }[c];
         if (n !== undefined) { this.chooseFloor(n); e.preventDefault(); return; }
         if (c === "Escape" || c === "KeyE") { this.closeLift(); return; }
       }
@@ -752,7 +752,7 @@ class Game {
     box.textContent = "";
     $("lift-title").textContent = t("lift.title");
     $("lift-hint").textContent = t("lift.hint");
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.map.levels.length; i++) {
       const b = el("button", "btn" + (i === this.lv ? " here" : ""));
       b.appendChild(el("span", "", `${i + 1}  ${t("lift.f" + i)}`));
       if (i === this.lv) b.appendChild(el("span", "", t("lift.here")));
@@ -835,7 +835,7 @@ class Game {
     // sağ sütun: oda listesi
     const sx = ox + lvl.rows[0].length * U + 16;
     c.fillStyle = "#39ff6a"; c.font = "bold 13px monospace";
-    c.fillText(`${t("cams.floor")} ${["B1", "1F", "2F"][this.camFloor]}`, sx, 24);
+    c.fillText(`${t("cams.floor")} ${FLOOR_LABELS[this.camFloor]}`, sx, 24);
     c.font = "11px monospace";
     rooms.forEach(({ r, n }, i) => {
       const y = 48 + i * 34;
@@ -910,9 +910,9 @@ class Game {
     mm.width = this.world.W * this.MU;
     mm.height = this.world.H * this.MU;
     const big = $("bigmap-cv");
-    this.BU = 7;
+    this.BU = 5;
     big.width = (this.world.W * this.BU + 14) * 3;
-    big.height = this.world.H * this.BU + 8;
+    big.height = (this.world.H * this.BU + 24) * 2;
     this.bigCtx = big.getContext("2d");
     this.paintMap();
     this.buildInv();
@@ -972,6 +972,9 @@ class Game {
       case 3: tg = taskPos("console"); break;
       case 4: tg = { lv: 2, ...this.liftPos() }; break;
       case 5: tg = taskPos("download"); break;
+      case 6: tg = { lv: 3, ...this.liftPos() }; break;
+      case 7: tg = taskPos("relay"); break;
+      case 8: tg = { lv: 4, ...this.liftPos() }; break;
       default: tg = taskPos("terminal");
     }
     if (tg && tg.lv !== this.lv) return { lv: this.lv, ...this.liftPos(), viaLift: true };
@@ -1148,13 +1151,14 @@ class Game {
     const ctx = this.bigCtx;
     ctx.fillStyle = "#050607";
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    for (let lv = 0; lv < 3; lv++) {
-      const ox = lv * (this.world.W * this.BU + 14) + 4;
-      this.paintLevel(ctx, lv, ox, 4, this.BU, true, 9);
+    for (let lv = 0; lv < this.map.levels.length; lv++) {
+      const ox = (lv % 3) * (this.world.W * this.BU + 14) + 4;
+      const oy = Math.floor(lv / 3) * (this.world.H * this.BU + 24) + 20;
+      this.paintLevel(ctx, lv, ox, oy, this.BU, true, 8);
       ctx.fillStyle = lv === this.viewLv ? "#ffd75e" : "#8a96a1";
       ctx.font = "bold 14px monospace";
       ctx.textAlign = "left";
-      ctx.fillText(t("lift.f" + lv), ox + 4, 14);
+      ctx.fillText(t("lift.f" + lv), ox + 4, oy - 6);
     }
   }
 

@@ -126,7 +126,7 @@ def test_lobby_flow_settings_and_limits():
         await clients[0].send({"t": "start"})
         st = await clients[0].recv_type("start")
         assert st["set"]["lang"] == "tr" and len(st["pl"]) == 6
-        assert len(st["map"]["levels"]) == 3 and st["map"]["levels"][0]["rows"]
+        assert len(st["map"]["levels"]) == 5 and st["map"]["levels"][0]["rows"]
         snap = await clients[3].recv_type("s")
         assert len(snap["p"]) == 6 and "me" in snap and snap["r"] and "fs" in snap
         assert len(snap["me"]["inv"]) == 3
@@ -325,14 +325,36 @@ def test_full_progression_to_win():
         stand_near(w, a, key["x"], key["z"], 0.6)
         w.step(0.05)
         w.on_interact(a)
-        assert "wipekey" in a.inv
+        assert "wipekey" in a.inv and w.f3
+        # 3. kat: röle (kilitli asansör açılır)
+        a.lv = 2
+        a.x, a.z = lx, lz
+        w.on_lift(a, 4)
+        advance(w, 4.0)
+        assert a.lv == 2 and not w.f4          # röle bitmeden 4. kat kilitli
+        w.on_lift(a, 3)
+        advance(w, 4.0)
+        assert a.lv == 3
+        w.robots.clear()
+        rl = next(t for t in w.tasks if t["key"] == "relay")
+        stand_near(w, a, rl["x"], rl["z"], 2.6)
+        w.step(0.05)
+        w.set_hold(a, True)
+        advance_clear(w, 24.0)
+        assert rl["done"] and w.f4
+        w.set_hold(a, False)
+        a.x, a.z = lx, lz
+        w.on_lift(a, 4)
+        advance(w, 4.0)
+        assert a.lv == 4
+        w.robots.clear()
         term = next(t for t in w.tasks if t["key"] == "terminal")
         interact_at(w, a, term["x"], term["z"], 2.6)
         assert term["count"] == 1 and "wipekey" not in a.inv
         stand_near(w, a, term["x"], term["z"], 2.6)
         w.step(0.05)
         w.set_hold(a, True)
-        ev = advance_clear(w, 37.0)
+        ev = advance_clear(w, 42.0)
         assert w.status == "win" and ["win"] in ev
     finally:
         C.BRIEF_SECONDS = old
@@ -354,6 +376,16 @@ def test_objectives_progress():
         assert w.objective()[0] == 4
         w.max_lv = 2
         assert w.objective()[0] == 5
+        next(t for t in w.tasks if t["key"] == "download")["done"] = True
+        assert w.objective()[0] == 6
+        w.max_lv = 3
+        assert w.objective()[0] == 7
+        next(t for t in w.tasks if t["key"] == "relay")["done"] = True
+        assert w.objective()[0] == 8
+        w.max_lv = 4
+        assert w.objective()[0] == 9
+        next(t for t in w.tasks if t["key"] == "terminal")["count"] = 1
+        assert w.objective()[0] == 10
     finally:
         C.BRIEF_SECONDS = old
 

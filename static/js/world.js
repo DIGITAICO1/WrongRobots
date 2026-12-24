@@ -1,4 +1,4 @@
-// Fabrikanın 3 katını sahnede kurar: zemin, duvarlar, kapılar, dolaplar, görev makineleri, eşyalar, cesetler, su birikintileri, tabelalar.
+// Fabrikanın 5 katını sahnede kurar: zemin, duvarlar, kapılar, dolaplar, görev makineleri, eşyalar, cesetler, su birikintileri, tabelalar.
 // v4: duvar/zemin çeşitleri, kan ve pençe izi çıkartmaları, boru/kablo/zincir, yeniden çizilen kasa-makine-raf-kolon-kapı, ışık halesi, toz.
 import * as THREE from "three";
 import { CS, Grid, openSide } from "./shared.js";
@@ -6,11 +6,13 @@ import { createItem, createContainer, setContainerOpen, createBody, makeSign, SU
 import { t } from "./i18n.js";
 import { buildTextures, decalMat, makeTex, drawHazard, SCRAWL_COUNT } from "./decor.js";
 
-// kat temaları: style 0 beton (bodrum), 1 çelik (üretim), 2 fayans (kontrol)
+// kat temaları: style 0 beton (bodrum), 1 çelik (üretim), 2 fayans (kontrol), 3 steril laboratuvar, 4 çekirdek (kızıl)
 const THEMES = [
   { style: 0, floor: 0xd4dde2, wall: 0xdbe4e8, lamp: 0xa9c0d8, fog: 0x020507 },
   { style: 1, floor: 0xdcdccc, wall: 0xe2e2d2, lamp: 0xd6dcc0, fog: 0x030503 },
   { style: 2, floor: 0xe0d2d4, wall: 0xe6d6d8, lamp: 0xf0d0d0, fog: 0x070203 },
+  { style: 3, floor: 0xe8f0f0, wall: 0xeaf2f4, lamp: 0xd6f0ff, fog: 0x020608 },
+  { style: 4, floor: 0xf0e8e8, wall: 0xf4ecec, lamp: 0xff7060, fog: 0x090203 },
 ];
 
 // Her istemcide aynı dekor çıksın diye Math.random yerine konuma bağlı sahte rastgelelik
@@ -67,10 +69,11 @@ export function buildWorld(scene, map) {
     for (let y = 6; y < h; y += 10) ctx.fillRect(4, y, w - 8, 5);
     ctx.strokeStyle = "#555d64"; ctx.lineWidth = 3; ctx.strokeRect(1, 1, w - 2, h - 2);
   });
-  const crateMats = T.crate.map((map_) => std(0xffffff, { map: map_, roughness: 0.95 }));
-  const machineMats = T.machine.map((map_) => std(0xffffff, { map: map_, roughness: 0.55, metalness: 0.45 }));
-  const barrelMats = T.barrel.map((map_) => std(0xffffff, { map: map_, roughness: 0.6, metalness: 0.5 }));
-  const rackBoxMats = T.rackBox.map((map_) => std(0xffffff, { map: map_, roughness: 0.9 }));
+  const nm = (map_, k = 0.9) => (map_.nrm ? { normalMap: map_.nrm, normalScale: new THREE.Vector2(k, k) } : {});
+  const crateMats = T.crate.map((map_) => std(0xffffff, { map: map_, roughness: 0.95, ...nm(map_, 1.1) }));
+  const machineMats = T.machine.map((map_) => std(0xffffff, { map: map_, roughness: 0.5, metalness: 0.5, ...nm(map_, 1.0) }));
+  const barrelMats = T.barrel.map((map_) => std(0xffffff, { map: map_, roughness: 0.55, metalness: 0.55, ...nm(map_, 1.0) }));
+  const rackBoxMats = T.rackBox.map((map_) => std(0xffffff, { map: map_, roughness: 0.9, ...nm(map_, 0.8) }));
   const steelMat = std(0x5a636a, { roughness: 0.5, metalness: 0.75 });
   const darkMat = std(0x16191c, { roughness: 0.7, metalness: 0.6 });
   const concDark = std(0x4a4f52, { roughness: 0.95 });
@@ -86,7 +89,7 @@ export function buildWorld(scene, map) {
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x200505, emissive: 0xff2a1f, emissiveIntensity: 1.6 });
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0x300808, emissive: 0xff2a1f, emissiveIntensity: 1 });
   const beaconHalo = new THREE.SpriteMaterial({ map: T.glow, color: 0xff3a2a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const ceilMats = T.ceil.map((map_) => std(0xb4babe, { map: map_, roughness: 1 }));
+  const ceilMats = T.ceil.map((map_) => std(0xb4babe, { map: map_, roughness: 1, ...nm(map_, 0.9) }));
   const noteMat = std(0xffffff, { map: T.paper[0], emissive: 0x6a5a20, emissiveIntensity: 0.9 });
   const debrisMat = std(0x3d3a36, { roughness: 1 });
   // güvenlik monitörleri: sürekli titreyen kamera paraziti
@@ -152,8 +155,8 @@ export function buildWorld(scene, map) {
     const L = { group, lamps: [], signs: [], itemsGroup: new THREE.Group(), info, beacons: [] };
     group.add(L.itemsGroup);
     const B = new Batch(group);
-    const floorMats = [0, 1].map((i) => std(th.floor, { map: i ? T.floorDmg[th.style] : T.floor[th.style], roughness: 0.9, metalness: 0.1 }));
-    const wallMats = [0, 1].map((i) => std(th.wall, { map: i ? T.wallDmg[th.style] : T.wall[th.style], roughness: 0.9, metalness: 0.06 }));
+    const floorMats = [0, 1].map((i) => { const mp = i ? T.floorDmg[th.style] : T.floor[th.style]; return std(th.floor, { map: mp, roughness: th.style === 3 ? 0.35 : 0.85, metalness: th.style === 4 ? 0.5 : 0.1, ...nm(mp, 1.15) }); });
+    const wallMats = [0, 1].map((i) => { const mp = i ? T.wallDmg[th.style] : T.wall[th.style]; return std(th.wall, { map: mp, roughness: th.style === 3 ? 0.55 : 0.9, metalness: th.style === 4 ? 0.45 : 0.06, ...nm(mp, 1.3) }); });
     const isFloor = (x, z) => x >= 0 && z >= 0 && x < W && z < H && (info.rows[z][x] === "." || info.rows[z][x] === "L");
     const near = (x, z) => x >= 0 && z >= 0 && x < W && z < H && info.rows[z][x] !== "#";
 

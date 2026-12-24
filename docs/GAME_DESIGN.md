@@ -16,7 +16,7 @@ Kronos Robotik fabrikasında bir virüs robotları kontrolden çıkardı. 2–6 
 
 **Son.** Başarırsanız virüs silinir ama kaynağın dışarıdan olduğu ortaya çıkar (devam hikayesi için kanca). Hepiniz düşerseniz telsiz kesilir.
 
-## 3. Oynanış döngüsü (v2: 3 katlı fabrika)
+## 3. Oynanış döngüsü (v3: 5 katlı fabrika)
 
 1. Lobi: oda kur/katıl, karakter özelleştir. Kaptan dil (EN/TR), küfürlü konuşma ve zorluğu seçer
 2. Brifing (8 sn), robotlar hareketsiz. Hedef: bodrumda dolaplardan **el fenerini** bul
@@ -58,7 +58,7 @@ Tulum (10 renk), vizör (8), kol bandı (8), kask (4), sırt çantası (4). Tara
 
 ## 8. Harita
 
-Her kat 40×28 hücre (hücre 4 m), `game/levels.py` içinde tanımlı; sunucu ve istemci aynı veriyi kullanır. Ortak asansör hücresi (16,2). Yönlendirme: oda tabelaları, mini harita ve **M** ile 3 katlı büyük harita, hedef nabız işareti, üstte kat/oda adı.
+Her kat 40×28 hücre (hücre 4 m), `game/levels.py` içinde tanımlı; sunucu ve istemci aynı veriyi kullanır. Ortak asansör hücresi (16,2). Yönlendirme: oda tabelaları, mini harita ve **M** ile 5 katlı büyük harita, hedef nabız işareti, üstte kat/oda adı.
 
 ## 9. Teknik mimari
 

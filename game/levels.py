@@ -1,8 +1,10 @@
-"""Fabrikanın 3 katı (ızgara tabanlı). Sunucu ve istemci aynı veriyi kullanır.
+"""Fabrikanın 5 katı (ızgara tabanlı). Sunucu ve istemci aynı veriyi kullanır.
 
 Kat 0: Bodrum  (soyunma odası, pompa, motor odası + jeneratör, kazan, depo, bakım)
 Kat 1: Üretim  (montaj salonu, kafeterya, şarj istasyonu, güvenlik ofisi, lavabo, dinlenme)
-Kat 2: Kontrol (yönetim holü, arşiv, sunucu odası, kontrol odası + terminal, toplantı odası)
+Kat 2: Kontrol (yönetim holü, arşiv, sunucu odası, kontrol odası, toplantı odası + indirme rafı)
+Kat 3: Prototip laboratuvarı (montaj laboratuvarı, beşikler, temiz oda + röle, prototip yuvası, arındırma, ofis)
+Kat 4: Çekirdek (reaktör salonu, kasa, terminal odası + silme terminali, soğutma, mahzen)
 
 Hücre karakterleri:  # duvar  . zemin  x kasa  M makine  r raf/rack  p kolon  c dolap/sandık  S güvenlik masası
                      T görev istasyonu  d kapı  k kartlı kapı  g elektrik kapısı  L asansör
@@ -127,8 +129,7 @@ def _lv2():
                   (30, 24, "locker", "medkit"), (38, 24, "locker", "ROBOT"), (26, 2, "locker", "battery")],
         "items": [],
         "cams": [(23, 1), (24, 1)],
-        "tasks": [{"pos": (37, 9), "type": "hold", "key": "download", "need": None, "n": 0, "secs": 25},
-                  {"pos": (20, 24), "type": "terminal", "key": "terminal", "need": "wipekey", "n": 1, "secs": 35}],
+        "tasks": [{"pos": (37, 9), "type": "hold", "key": "download", "need": None, "n": 0, "secs": 25}],
         "bodies": [(25, 3, 3), (14, 8, 0), (24, 11, 1), (19, 6, 2), (4, 9, 3), (7, 9, 0), (33, 9, 1), (36, 11, 2),
                    (20, 19, 3), (15, 23, 1), (34, 23, 2)],
         "notes": [(2, 12, 6), (36, 9, 7), (37, 22, 8)],
@@ -140,6 +141,79 @@ def _lv2():
         "dormant": [(22, 7), (24, 20), (14, 21), (26, 17), (31, 8)],
         "zones": ["hall", "arch", "srv", "ctrl", "board"],
         "base": 5,
+    }
+
+
+def _lv3():
+    return {
+        "rooms": {
+            "lobby": (14, 1, 18, 3), "cam": (20, 1, 26, 3), "lab": (8, 5, 30, 12), "cradle": (1, 5, 6, 13),
+            "clean": (32, 5, 37, 13), "proto": (10, 16, 30, 25), "decon": (1, 17, 8, 25), "office": (32, 17, 37, 25),
+        },
+        "corridors": [(19, 2, 19, 2), (16, 4, 16, 4), (7, 9, 7, 9), (31, 9, 31, 9), (19, 13, 19, 15), (9, 21, 9, 21), (31, 21, 31, 21)],
+        "doors": [(19, 2, "d", None), (16, 4, "d", None), (7, 9, "d", None), (31, 9, "d", None), (19, 14, "d", None),
+                  (9, 21, "d", None), (31, 21, "d", None)],
+        "props": (
+            [("M", (x, z)) for z in (7, 11) for x in (11, 12, 13, 14, 24, 25, 26, 27)]
+            + [("p", c) for c in [(17, 7), (21, 7), (17, 11), (21, 11), (14, 20), (26, 20), (14, 24), (26, 24)]]
+            + [("r", c) for c in [(2, 6), (3, 6), (5, 6), (2, 12), (3, 12), (5, 12), (33, 18), (34, 18), (36, 18), (35, 24), (36, 24)]]
+            + [("x", c) for c in [(33, 6), (34, 6), (33, 12), (36, 12), (11, 17), (12, 17), (28, 17), (29, 17), (3, 19), (7, 24), (6, 24), (3, 24)]]
+            + [("M", c) for c in [(19, 19), (20, 19), (21, 19), (19, 20), (20, 20), (21, 20), (19, 21), (20, 21), (21, 21)]]
+        ),
+        "conts": [(1, 6, "locker", "battery"), (1, 12, "locker", "ROBOT"), (6, 13, "locker", "medkit"), (8, 5, "chest", "ammo"),
+                  (30, 5, "chest", "battery"), (37, 5, "locker", "medkit"), (37, 13, "locker", "ROBOT"), (32, 13, "chest", "ammo"),
+                  (10, 25, "locker", "ROBOT"), (30, 25, "chest", "medkit"), (1, 25, "locker", "battery"), (37, 25, "locker", "ammo"),
+                  (26, 2, "locker", "medkit")],
+        "items": [],
+        "cams": [(23, 1), (24, 1)],
+        "tasks": [{"pos": (36, 9), "type": "hold", "key": "relay", "need": None, "n": 0, "secs": 22}],
+        "bodies": [(22, 2, 1), (9, 6, 2), (28, 6, 0), (3, 9, 3), (4, 9, 1), (35, 7, 2), (19, 17, 0), (12, 22, 3), (28, 23, 1),
+                   (4, 21, 2), (34, 22, 0)],
+        "notes": [(2, 8, 9), (35, 12, 10), (21, 24, 11)],
+        "vents": [(20, 9), (10, 12), (28, 12), (20, 22), (12, 18), (28, 18), (34, 9), (4, 12), (5, 22)],
+        "spawns": [],
+        "puddles": [("decon", 0.55), ("proto", 0.06), ("cradle", 0.08)],
+        "scares": [((18, 7, 20, 9), "lights"), ((18, 16, 20, 17), "proto"), ((4, 8, 5, 10), "ambush"), ((34, 8, 35, 10), "bang")],
+        "dormant": [(3, 8), (3, 10), (5, 9), (22, 18), (12, 20), (28, 21), (34, 21)],
+        "zones": ["lab", "cradle", "proto", "decon", "office"],
+        "base": 7,
+    }
+
+
+def _lv4():
+    return {
+        "rooms": {
+            "lobby": (14, 1, 18, 3), "cam": (20, 1, 26, 3), "core": (8, 5, 30, 13), "vault": (1, 5, 6, 13),
+            "east": (32, 5, 37, 13), "term": (12, 16, 28, 24), "sw": (1, 17, 8, 25), "se": (30, 17, 37, 25),
+        },
+        "corridors": [(19, 2, 19, 2), (16, 4, 16, 4), (7, 9, 7, 9), (31, 9, 31, 9), (19, 14, 19, 15), (9, 21, 11, 21), (29, 21, 29, 21)],
+        "doors": [(19, 2, "d", None), (16, 4, "d", None), (7, 9, "d", None), (31, 9, "d", None), (19, 14, "d", None),
+                  (10, 21, "d", None), (29, 21, "d", None)],
+        "props": (
+            [("M", (x, z)) for x in (17, 18, 19, 20, 21) for z in (8, 9, 10)]
+            + [("p", c) for c in [(12, 6), (26, 6), (12, 12), (26, 12), (15, 18), (25, 18), (15, 23), (25, 23)]]
+            + [("r", c) for c in [(2, 6), (3, 6), (5, 6), (2, 7), (3, 7), (2, 11), (3, 11), (5, 11), (5, 12), (33, 18), (34, 18), (36, 18),
+                                  (36, 24), (35, 24)]]
+            + [("x", c) for c in [(33, 6), (34, 6), (36, 12), (37, 12), (3, 19), (4, 19), (3, 23), (7, 24), (31, 24), (13, 17), (27, 17)]]
+            + [("M", c) for c in [(2, 18), (2, 24), (8, 18), (36, 6), (37, 6), (37, 7)]]
+        ),
+        "conts": [(1, 7, "locker", "battery"), (1, 12, "chest", "medkit"), (8, 12, "locker", "ROBOT"), (8, 6, "chest", "ammo"),
+                  (30, 6, "locker", "battery"), (37, 11, "chest", "ammo"), (32, 13, "locker", "ROBOT"), (12, 24, "locker", "medkit"),
+                  (28, 17, "locker", "ROBOT"), (30, 24, "chest", "battery"), (37, 25, "locker", "ammo"), (1, 25, "locker", "medkit"),
+                  (26, 2, "locker", "medkit")],
+        "items": [],
+        "cams": [(23, 1), (24, 1)],
+        "tasks": [{"pos": (20, 23), "type": "terminal", "key": "terminal", "need": "wipekey", "n": 1, "secs": 40}],
+        "bodies": [(25, 2, 3), (10, 6, 0), (28, 12, 2), (15, 11, 1), (4, 9, 3), (35, 8, 1), (20, 17, 0), (14, 22, 2), (34, 22, 3),
+                   (5, 21, 1), (23, 12, 2)],
+        "notes": [(2, 13, 12), (36, 10, 13), (23, 21, 14)],
+        "vents": [(20, 6), (10, 8), (28, 8), (20, 20), (14, 19), (26, 19), (34, 8), (4, 10), (34, 22), (4, 22)],
+        "spawns": [],
+        "puddles": [("east", 0.35), ("sw", 0.2), ("core", 0.04)],
+        "scares": [((18, 5, 20, 6), "lights"), ((18, 14, 19, 14), "proto"), ((31, 8, 32, 10), "ambush"), ((5, 8, 6, 10), "bang")],
+        "dormant": [(11, 8), (27, 8), (3, 9), (34, 9), (16, 21), (24, 21), (34, 22), (5, 22)],
+        "zones": ["core", "vault", "east", "term", "sw", "se"],
+        "base": 8,
     }
 
 
@@ -217,11 +291,11 @@ _CACHE = None
 def build_levels():
     global _CACHE
     if _CACHE is None:
-        _CACHE = [_build_level(i, s) for i, s in enumerate((_lv0(), _lv1(), _lv2()))]
+        _CACHE = [_build_level(i, s) for i, s in enumerate((_lv0(), _lv1(), _lv2(), _lv3(), _lv4()))]
     return _CACHE
 
 
-NUM_NOTES = 9
+NUM_NOTES = 15
 
 
 # ---- dolap / sandık çarpışma kutusu (istemci shared.js ile birebir aynı hesap)

@@ -2,11 +2,11 @@
 
 Virüslü bir robot fabrikasını temizlemek için 6 kişiye kadar birlikte oynanan, tarayıcıda çalışan çok oyunculu (co-op) korku oyunu.
 
-**Hikaye:** Kronos Robotik fabrikasının güncelleme sunucusuna WRONG.EXE adlı bir virüs sızdı ve robotlar kontrolden çıktı. Şehrin başkanı Selin Karaca ekibinizi içeri gönderiyor: bodrumda el fenerini bul, 3 sigortayı jeneratöre tak, asansörle 3 kat boyunca yüksel ve virüsü kontrol odası terminalinden sil.
+**Hikaye:** Kronos Robotik fabrikasının güncelleme sunucusuna WRONG.EXE adlı bir virüs sızdı ve robotlar kontrolden çıktı. Şehrin başkanı Selin Karaca ekibinizi içeri gönderiyor: bodrumda el fenerini bul, 3 sigortayı jeneratöre tak, asansörle 4 kat boyunca yüksel (2. kattan sunucu indir, 3. kat Prototip Laboratuvarı'nda rölesi çalıştır) ve virüsü 4. kat Çekirdek terminalinden sil.
 
 - **Tek başına da oynanır** (en az oyuncu varsayılan 1), 6 kişiye kadar co-op. Oda kur / kodla ya da davet bağlantısıyla katıl
-- **3 katlı fabrika:** B1 Bodrum (soyunma odası, pompa, motor odası, kazan, depo), 1. kat Üretim (kafeterya, şarj istasyonu, güvenlik ofisi, lavabo), 2. kat Kontrol (arşiv, sunucu odası, kontrol odası). Asansör, kartlı kapılar, elektrik kapısı
-- **Harita:** her odanın tabelası var, sağ üstte mini harita, **M** ile 3 katın büyük haritası. Hedef nabız atan işaretle gösterilir
+- **5 katlı fabrika:** B1 Bodrum (soyunma odası, pompa, motor odası, kazan, depo), 1. kat Üretim (kafeterya, şarj istasyonu, güvenlik ofisi, lavabo), 2. kat Kontrol (arşiv, sunucu odası, kontrol odası), 3. kat Prototip Laboratuvarı (steril oda, beşik odası, dekontaminasyon), 4. kat Çekirdek (kasa, terminal salonu). Her katta güvenlik odası. Asansör, kartlı kapılar, elektrik kapısı
+- **Harita:** her odanın tabelası var, sağ üstte mini harita, **M** ile 5 katın büyük haritası. Hedef nabız atan işaretle gösterilir
 - **Envanter (3 slot):** E ile alınır, 1-2-3 ya da fare tekerleği ile seçilir, Q kullan, G bırak. El feneri ayrı ekipmandır, pili biter; pil bulup Q ile doldur
 - **Saklı ganimet:** dolaplar ve sandıklar (E ile aç). Bazı dolaplarda robot saklanır
 - **Görevler:** 3 sigorta, kilitlenme konsolu (basılı tut), kill switch indirme, silme terminali. Kartlar ve anahtarlar bulunur

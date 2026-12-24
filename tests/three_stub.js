@@ -47,6 +47,7 @@ export class SpotLight extends Base {}
 export class Sprite extends Base { constructor(m){ super(null, m); } }
 export class SpriteMaterial extends Base {}
 export class Vector3 extends Base {}
+export class Vector2 extends Base {}
 export class Euler extends Base {}
 export class Quaternion extends Base {}
 export class Points extends Base {}
