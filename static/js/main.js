@@ -510,7 +510,7 @@ class Game {
     }
 
     // el feneri + silah (kameraya bağlı)
-    this.flash = new THREE.SpotLight(0xe6eeff, 0, 40, 0.88, 0.85, 1.05);
+    this.flash = new THREE.SpotLight(0xe6eeff, 0, 42, 1.02, 0.9, 1.0);
     this.flash.position.set(0, 0, 0);
     const ft = new THREE.Object3D();
     ft.position.set(0, 0, -10);
@@ -1686,12 +1686,12 @@ class Game {
     if (this.shake > 0) { sx = (Math.random() - 0.5) * this.shake * 0.12; sy = (Math.random() - 0.5) * this.shake * 0.12; }
     cam.position.set(x, y, z);
     cam.rotation.set(pitch + sy, yaw + sx, this.st === 1 ? 0.35 : 0);
-    let inten = flOn ? 62 : 0;
+    let inten = flOn ? 68 : 0;
     if (inten && this.st === 0 && this.bat < 15) inten *= Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.1 ? 0.9 : 0.15;
     if (this.st !== 2 && !this.hl) {   // el feneri yokken: yakın çevreyi gösteren geniş, zayıf bir parıltı
       this.flash.angle = 1.15; this.flash.penumbra = 1; this.flash.distance = 18;
       inten = 14;
-    } else { this.flash.angle = 0.88; this.flash.penumbra = 0.85; this.flash.distance = 40; }
+    } else { this.flash.angle = 1.02; this.flash.penumbra = 0.9; this.flash.distance = 42; }
     this.ambient.intensity = this.hl ? 0.95 : 1.6;
     this.flash.intensity = this.blackout > 0.9 ? 0 : inten;
     this.gun.visible = this.st === 0;
