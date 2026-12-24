@@ -1,7 +1,6 @@
 // Türkçe metinler. Yapı lang_en.js ile birebir aynı olmalı (konuşma ve not sayıları dahil).
 export default {
   intro: {
-    press: "GİRMEK İÇİN TIKLA YA DA BİR TUŞA BAS", fs: "Tam ekran otomatik açılır",
     lines: [
       "KRONOS ROBOTİK // GÜVENLİ BAĞLANTI v4.2",
       "> müteahhit doğrulanıyor ........ OK",
@@ -14,15 +13,12 @@ export default {
   },
   ui: {
     fullscreen: "Tam ekran", exit_fs: "Tam ekrandan çık", install: "Uygulamayı yükle", linked: "GÜVENLİ BAĞLANTI", subtitle: "TEMİZLİK GÖREVİ",
-    fs_hint: "İpucu: tam ekran için F11 ya da ⛶ düğmesi",
     your_char: "Karakterin", nickname: "Takma ad", nick_ph: "Ekip üyesi", suit: "Tulum", visor: "Vizör",
     armband: "Kol bandı", helmet: "Kask", pack: "Sırt çantası",
     create: "Oda kur", pub: "Herkese açık", code_ph: "ODA KODU", join: "Katıl", open_rooms: "Açık odalar",
     refresh: "Yenile", no_rooms: "Şu an açık oda yok. Kendi odanı kur!", connecting_list: "Sunucuya bağlanılıyor…",
     connecting: "Sunucuya bağlanılıyor… (ücretsiz sunucu uyuyorsa ilk açılış yarım dakika sürebilir)",
     connect_fail: "Sunucuya ulaşılamadı. Tekrar deneniyor…", disconnected: "Bağlantı koptu. Yeniden bağlanılıyor…",
-    controls_title: "Kontroller",
-    controls: "WASD yürü · Shift koş · Boşluk zıpla · Fare nişan · Sol tık ateş · R şarjör · F fener · E etkileşim (diriltme/hack için basılı tut) · Q eşya kullan · G eşya bırak · 1-2-3 veya tekerlek slot seç · M harita · Enter sohbet",
     room_code: "ODA KODU", invite: "Davet bağlantısı", copied: "Davet bağlantısı kopyalandı", ready: "Hazırım", not_ready: "Hazır değilim",
     start: "Görevi başlat", leave: "Odadan çık", volume: "Ses", captain: "KAPTAN", waiting: "BEKLİYOR", ready_badge: "HAZIR",
     empty_slot: "Boş yer", you: "sen",

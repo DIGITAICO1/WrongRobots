@@ -1,7 +1,6 @@
 // English text. Dialogue lines can be a string or [clean, mature]: the mature variant is used when the captain enables "Mature language".
 export default {
   intro: {
-    press: "CLICK OR PRESS ANY KEY TO ENTER", fs: "Fullscreen starts automatically",
     lines: [
       "KRONOS ROBOTICS // SECURE UPLINK v4.2",
       "> authenticating contractor ........ OK",
@@ -14,15 +13,12 @@ export default {
   },
   ui: {
     fullscreen: "Fullscreen", exit_fs: "Exit fullscreen", install: "Install app", linked: "SECURE LINK", subtitle: "CLEANUP MISSION",
-    fs_hint: "Tip: press F11 or the ⛶ button for fullscreen",
     your_char: "Your character", nickname: "Nickname", nick_ph: "Crew member", suit: "Suit", visor: "Visor",
     armband: "Armband", helmet: "Helmet", pack: "Backpack",
     create: "Create room", pub: "Public", code_ph: "ROOM CODE", join: "Join", open_rooms: "Open rooms",
     refresh: "Refresh", no_rooms: "No open rooms right now. Create your own!", connecting_list: "Connecting to the server...",
     connecting: "Connecting to the server... (a sleeping free server can take half a minute)",
     connect_fail: "Could not reach the server. Retrying...", disconnected: "Connection lost. Reconnecting...",
-    controls_title: "Controls",
-    controls: "WASD move · Shift sprint · Space jump · Mouse aim · Left click shoot · R reload · F flashlight · E interact (hold to revive / hack) · Q use item · G drop item · 1-2-3 or wheel select slot · M map · Enter chat",
     room_code: "ROOM CODE", invite: "Invite link", copied: "Invite link copied", ready: "I'm ready", not_ready: "Not ready",
     start: "Start mission", leave: "Leave room", volume: "Volume", captain: "CAPTAIN", waiting: "WAITING", ready_badge: "READY",
     empty_slot: "Empty slot", you: "you",

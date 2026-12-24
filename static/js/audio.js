@@ -154,8 +154,15 @@ export class Sound {
     this.burst({ dur: 0.18, f: 400, f2: 1800, gain: 0.35, vol, pan });
   }
   robotDie(vol = 1, pan = 0) {
-    this.tone({ type: "sawtooth", f: 300, f2: 30, dur: 0.9, gain: 0.35, vol, pan });
-    this.burst({ dur: 0.5, f: 4000, f2: 200, gain: 0.45, vol, pan });
+    // elektrik çarpması, güç kesilirken alçalan inilti, çıtırtılar, yere çarpış ve takırtılar
+    this.burst({ dur: 0.28, f: 6500, f2: 900, type: "highpass", gain: 0.55, vol, pan });
+    this.tone({ type: "sawtooth", f: 520, f2: 35, dur: 1.5, gain: 0.3, vol, pan });
+    this.tone({ type: "square", f: 170, f2: 40, dur: 1.2, gain: 0.12, vol, pan, delay: 0.1 });
+    for (let i = 0; i < 7; i++) this.burst({ dur: 0.04, f: 3800 + Math.random() * 3500, type: "highpass", gain: 0.25, vol, pan, delay: 0.12 + i * 0.12 + Math.random() * 0.05 });
+    this.burst({ dur: 0.2, f: 320, f2: 80, gain: 0.8, vol, pan, delay: 1.4 });
+    this.tone({ type: "sine", f: 72, f2: 34, dur: 0.45, gain: 0.7, vol, pan, delay: 1.4 });
+    this.tone({ type: "sine", f: 760, f2: 700, dur: 0.18, gain: 0.08, vol, pan, delay: 1.6 });
+    this.tone({ type: "sine", f: 1180, f2: 1090, dur: 0.14, gain: 0.06, vol, pan, delay: 1.85 });
   }
   footstep(sprint) {
     this.burst({ dur: 0.07, f: sprint ? 500 : 350, gain: sprint ? 0.22 : 0.12 });
@@ -301,29 +308,52 @@ export class Sound {
   creak(vol = 1, pan = 0) {
     this.tone({ type: "sawtooth", f: 140 + Math.random() * 60, f2: 260 + Math.random() * 120, dur: 1.1, gain: 0.04, vol, pan, attack: 0.3 });
   }
-  // açılış jumpscare'i: yaklaşan ayak sesleri, yükselen gerilim ve çığlık
-  introRun() {
+  // açılış: monitör açılır (röle tıkırtısı, CRT cızırtısı, oda uğultusu)
+  introPower() {
     if (!this.ctx) return;
-    this.tone({ type: "sine", f: 40, f2: 70, dur: 3.3, gain: 0.35, attack: 1.0 });
-    this.tone({ type: "sawtooth", f: 55, f2: 220, dur: 3.2, gain: 0.07, attack: 1.5 });
-    this.burst({ dur: 3.2, f: 300, f2: 6000, type: "bandpass", q: 3, gain: 0.07 });
-    let t = 1.2;
-    let gap = 0.5;
-    while (t < 3.1) {
-      const v = 0.5 + (t - 1.2) / 1.9 * 0.9;
-      this.tone({ type: "sine", f: 90, f2: 40, dur: 0.18, gain: 0.5 * v, delay: t });
-      this.burst({ dur: 0.07, f: 1200, f2: 200, gain: 0.35 * v, delay: t });
-      t += gap;
-      gap = Math.max(0.17, gap * 0.82);
-    }
+    this.tone({ type: "sine", f: 70, f2: 38, dur: 0.4, gain: 0.8 });
+    this.burst({ dur: 0.14, f: 2600, f2: 300, gain: 0.55 });
+    this.tone({ type: "sine", f: 2100, f2: 1500, dur: 0.9, gain: 0.04, delay: 0.1 });
+    this.tone({ type: "sine", f: 50, dur: 3.6, gain: 0.14, attack: 0.6, delay: 0.1 });
+    this.burst({ dur: 0.7, f: 1500, f2: 700, type: "bandpass", q: 1, gain: 0.12, delay: 0.1 });
+    this.tone({ type: "sine", f: 2200, dur: 0.05, gain: 0.05, delay: 2.0 });
   }
+  // ışıklar gidince: alçalan uğultu, kalp atışı, yaklaşan ağır adımlar, ince bir tiz
+  introDark() {
+    if (!this.ctx) return;
+    this.tone({ type: "sine", f: 36, f2: 58, dur: 1.5, gain: 0.55, attack: 0.9 });
+    this.tone({ type: "sine", f: 900, f2: 2600, dur: 1.4, gain: 0.035, attack: 1.1 });
+    for (const d of [0.1, 0.34, 0.82, 1.06]) this.tone({ type: "sine", f: 75, f2: 38, dur: 0.17, gain: 0.7, delay: d });
+    [[0.5, 0.35], [0.9, 0.55], [1.15, 0.85]].forEach(([d, v]) => {
+      this.tone({ type: "sine", f: 85, f2: 32, dur: 0.22, gain: 0.8 * v, delay: d });
+      this.burst({ dur: 0.08, f: 900, f2: 150, gain: 0.45 * v, delay: d });
+    });
+  }
+  // robot lense atlayıp bağırır
   introScare() {
     if (!this.ctx) return;
-    this.burst({ dur: 1.0, f: 8000, f2: 300, q: 0.7, gain: 0.95 });
-    this.tone({ type: "sawtooth", f: 1100, f2: 140, dur: 0.9, gain: 0.55 });
-    this.tone({ type: "sawtooth", f: 1330, f2: 160, dur: 0.9, gain: 0.35 });
-    this.tone({ type: "square", f: 233, f2: 70, dur: 1.1, gain: 0.4 });
-    this.tone({ type: "sine", f: 55, f2: 25, dur: 1.6, gain: 0.9 });
+    this.burst({ dur: 1.3, f: 9000, f2: 400, q: 0.7, gain: 1.0 });
+    for (let i = 0; i < 30; i++) {
+      const f = 500 + Math.random() * 1500;
+      this.tone({ type: "sawtooth", f, f2: f * (0.55 + Math.random() * 0.9), dur: 0.1, gain: 0.26, delay: i * 0.05 });
+    }
+    this.tone({ type: "sawtooth", f: 1000, f2: 240, dur: 1.7, gain: 0.5 });
+    this.tone({ type: "sawtooth", f: 1530, f2: 360, dur: 1.7, gain: 0.3 });
+    this.tone({ type: "square", f: 210, f2: 85, dur: 1.8, gain: 0.4 });
+    this.tone({ type: "sine", f: 52, f2: 24, dur: 2.0, gain: 1.0 });
+    // dalgalı çığlık: hızlı titreyen ikinci katman
+    for (let i = 0; i < 14; i++) this.tone({ type: "square", f: 1200 + (i % 2) * 380, f2: 900 + (i % 3) * 200, dur: 0.1, gain: 0.12, delay: 0.1 + i * 0.1 });
+  }
+  introCrack() {
+    if (!this.ctx) return;
+    this.burst({ dur: 0.25, f: 7000, f2: 2500, type: "highpass", gain: 0.9 });
+    this.tone({ type: "sine", f: 110, f2: 30, dur: 0.5, gain: 1.0 });
+    for (let i = 0; i < 7; i++) this.burst({ dur: 0.04, f: 4000 + Math.random() * 4000, type: "highpass", gain: 0.4, delay: 0.05 + i * 0.06 });
+  }
+  introCut() {
+    if (!this.ctx) return;
+    this.burst({ dur: 0.35, f: 6000, f2: 1500, gain: 0.7 });
+    this.tone({ type: "sine", f: 110, f2: 20, dur: 0.6, gain: 0.8, delay: 0.1 });
   }
   lift(arrive) {
     if (arrive) {

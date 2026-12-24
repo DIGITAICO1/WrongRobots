@@ -149,43 +149,34 @@ export function makeBackdrop(cv, { rain = true, alpha = 1 } = {}) {
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
+// Zaman çizelgesi (tıklamadan itibaren saniye): monitör açılır, sakin koridor, karanlık, kameraya atılan robot, çatlayan lens, kesilme, logo
+export const TL = { on: 0.7, dark: 3.6, scare: 4.9, crack: 5.75, cut: 6.7, off: 7.0, logo: 7.4, end: 9.2 };
+const ease = (u) => { u = clamp01(u); return u * u * (3 - 2 * u); };
+const easeOut = (u) => { u = clamp01(u); return 1 - Math.pow(1 - u, 3); };
+
 export function makeCinematic(cv) {
-  const c = cv.getContext("2d");
-  let W = 0, H = 0, noiseCv = null;
+  const mc = cv.getContext("2d");          // ekran tuvali (oda + monitör)
+  const fv = document.createElement("canvas");   // kamera görüntüsü (monitörün içi)
+  let c = fv.getContext("2d");
+  let W = 0, H = 0, SW = 0, SH = 0, noiseCv = null;
   const EYE = 1.6, HW = 1.7;            // göz yüksekliği, koridor yarı genişliği
   const LAMPS = [2.8, 7.4, 12.0, 16.6]; // tavan lambalarının derinliği
   const ZS = [];
   for (let z = 0.3; z < 24; z *= 1.11) ZS.push(z);
-  const st = { t: 0, run: -1, robotZ: 13, lastBlack: 0, shake: 0, flash: 0, scareT: -1 };
+  const st = { t: 0, shake: 0 };
 
   function resize() {
     const s = Math.min(1, 1280 / Math.max(innerWidth, 1));
-    W = cv.width = Math.max(480, Math.floor(innerWidth * Math.min(s, 0.8)));
-    H = cv.height = Math.max(300, Math.floor(innerHeight * Math.min(s, 0.8)));
+    SW = cv.width = Math.max(480, Math.floor(innerWidth * Math.min(s, 0.8)));
+    SH = cv.height = Math.max(300, Math.floor(innerHeight * Math.min(s, 0.8)));
+    W = fv.width = 640;
+    H = fv.height = Math.max(280, Math.min(520, Math.round(640 * SH / SW)));
     noiseCv = document.createElement("canvas");
     noiseCv.width = noiseCv.height = 128;
     const n = noiseCv.getContext("2d");
     const im = n.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
     n.putImageData(im, 0, 0);
-  }
-
-  // lamba gücü: boşta yavaş seğirme; koşuda gitgide sönüyor
-  function lamps(t, run) {
-    const p = [0, 0, 0, 0];
-    const fl = (i, rate) => { const h = hash(Math.floor(t * rate) + i * 17); return h < 0.28 ? 0.05 : h < 0.45 ? 0.5 : 1; };
-    if (run < 0) {
-      p[0] = 0.0;                         // yakın lamba ölü
-      p[1] = 0.85 * fl(1, 9);             // asıl titreyen lamba
-      p[2] = 0.55;
-      p[3] = 0.0;
-    } else {
-      p[0] = run < 2.0 ? 0.8 * fl(0, 16) : 0;
-      p[1] = run < 1.5 ? 0.9 * fl(1, 18) : 0;
-      p[2] = run < 2.6 ? 0.6 * fl(2, 14) : 0;
-      p[3] = run < 1.0 ? 0.5 : 0;
-    }
-    return p;
   }
 
   function cam(t) {
@@ -450,60 +441,357 @@ export function makeCinematic(cv) {
     c.fillRect(0, 0, W, H);
   }
 
-  // t: toplam süre, run: tıklamadan beri geçen süre (-1: boşta)
+  // ---------------------------------------------------------------- sahne: kamera görüntüsü
+  const win = (rt, a, b) => rt >= a && rt < b;
+
+  function lampPower(rt) {
+    if (rt < TL.dark) {
+      const off = win(rt, 1.55, 1.72) || win(rt, 2.35, 2.52) || win(rt, 2.95, 3.1) || win(rt, 3.3, 3.38) || win(rt, 3.45, 3.5);
+      const m = off ? 0.04 : 1;
+      const fl = (i, rate) => { const h = hash(Math.floor(rt * rate) + i * 17); return h < 0.2 ? 0.35 : 1; };
+      return [0.35 * m, 0.9 * fl(1, 9) * m, 0.65 * m, 0.0];
+    }
+    // karanlık: sadece kısa şimşek gibi aydınlanmalar
+    if (win(rt, 4.08, 4.15) || win(rt, 4.43, 4.5) || win(rt, 4.74, 4.8)) return [0.9, 0.9, 0.7, 0.3];
+    return [0, 0, 0, 0];
+  }
+  function robotZ(rt) {
+    if (rt < 1.72) return 0;
+    if (rt < 2.52) return 14;
+    if (rt < 3.1) return 11;
+    if (rt < 3.6) return 8.3;
+    if (rt < 4.1) return 7.0;
+    if (rt < 4.45) return 5.0;
+    if (rt < 4.75) return 3.3;
+    return 2.1;
+  }
+
+  function hud(t, rt) {
+    const fs = Math.round(H * 0.045), pad = Math.round(H * 0.045);
+    c.font = `${fs}px ui-monospace, Menlo, Consolas, monospace`;
+    c.textBaseline = "top";
+    c.fillStyle = "rgba(225,240,232,0.82)";
+    c.fillText("CAM 07  B1 CORRIDOR", pad, pad);
+    const sec = 17 + Math.max(0, Math.floor(rt));
+    c.textAlign = "left";
+    c.fillText(`02:${String(sec % 60).padStart(2, "0")}:${String(Math.floor((rt * 100) % 100)).padStart(2, "0")}`, pad, H - pad - fs);
+    if (Math.floor(t * 1.7) % 2 === 0) {
+      c.fillStyle = "#ff2a22";
+      c.beginPath(); c.arc(W - pad - fs * 3.0, pad + fs * 0.5, fs * 0.38, 0, 6.3); c.fill();
+      c.fillStyle = "rgba(225,240,232,0.82)";
+      c.fillText("REC", W - pad - fs * 2.4, pad);
+    }
+    c.strokeStyle = "rgba(225,240,232,0.55)";
+    c.lineWidth = Math.max(1.5, H * 0.004);
+    const L = H * 0.06, m = pad * 0.55;
+    for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+      c.beginPath(); c.moveTo(x + dx * L, y); c.lineTo(x, y); c.lineTo(x, y + dy * L); c.stroke();
+    }
+  }
+
+  // lensin üstüne yapışan pençeli eller
+  function hands(u, t) {
+    const S = H;
+    for (const sg of [-1, 1]) {
+      const reach = easeOut(u * 2.2);
+      const bx = W * 0.5 + sg * W * (0.62 - 0.27 * reach);
+      for (let f = 0; f < 4; f++) {
+        const y0 = H * (0.18 + f * 0.17) + Math.sin(t * 40 + f) * 2;
+        const x1 = W * 0.5 + sg * W * (0.2 + 0.03 * f) * (1.2 - 0.25 * reach);
+        c.strokeStyle = "#14171a"; c.lineCap = "round"; c.lineWidth = S * 0.06;
+        c.beginPath(); c.moveTo(bx + sg * W * 0.4, y0 + H * 0.15); c.lineTo(x1, y0); c.stroke();
+        c.strokeStyle = "#2c3238"; c.lineWidth = S * 0.02;
+        c.beginPath(); c.moveTo(bx + sg * W * 0.4, y0 + H * 0.14); c.lineTo(x1, y0 - S * 0.012); c.stroke();
+        c.strokeStyle = "#d8d2bd"; c.lineWidth = S * 0.018;
+        c.beginPath(); c.moveTo(x1, y0); c.lineTo(x1 - sg * S * 0.06, y0 + S * 0.03); c.stroke();
+      }
+    }
+  }
+
+  // lens çatlağı: darbe noktasından yayılan çizgiler
+  function cracks(age) {
+    const cx = W * 0.5, cy = H * 0.46;
+    const reach = easeOut(age / 0.18);
+    c.save();
+    c.lineCap = "round";
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 6.283 + hash(i) * 0.3;
+      const len = (0.25 + hash(i + 40) * 0.75) * H * 0.95 * reach;
+      let x = cx, y = cy;
+      const segs = 7;
+      c.beginPath(); c.moveTo(x, y);
+      for (let k = 1; k <= segs; k++) {
+        const aa = a + (hash(i * 9 + k) - 0.5) * 0.5;
+        x += Math.cos(aa) * len / segs; y += Math.sin(aa) * len / segs;
+        c.lineTo(x, y);
+      }
+      c.strokeStyle = "rgba(0,0,0,0.55)"; c.lineWidth = Math.max(2.5, H * 0.007); c.stroke();
+      c.strokeStyle = "rgba(235,245,255,0.8)"; c.lineWidth = Math.max(1, H * 0.0028); c.stroke();
+    }
+    for (let r = 1; r <= 3; r++) {
+      c.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const a = (i / 20) * 6.283;
+        const rr = r * H * 0.11 * reach * (0.8 + hash(i + r * 31) * 0.4);
+        const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+        if (i) c.lineTo(px, py); else c.moveTo(px, py);
+      }
+      c.strokeStyle = "rgba(235,245,255,0.45)"; c.lineWidth = Math.max(1, H * 0.0028); c.stroke();
+    }
+    c.restore();
+  }
+
+  function staticOver(a) {
+    c.save();
+    c.globalAlpha = Math.min(1, a);
+    const pat = c.createPattern(noiseCv, "repeat");
+    c.translate(-((Math.random() * 128) | 0), -((Math.random() * 128) | 0));
+    c.fillStyle = pat;
+    c.fillRect(0, 0, W + 128, H + 128);
+    c.restore();
+  }
+
+  function scanlines(a) {
+    c.fillStyle = `rgba(0,0,0,${a})`;
+    for (let y = 0; y < H; y += 3) c.fillRect(0, y, W, 1);
+  }
+
+  // kamera görüntüsünü kendi tuvaline çizer; rt: güç düğmesine basıldıktan sonraki saniye
+  function feedScene(t, rt) {
+    let glitch = 0;
+    st.shake = 0;
+    if (rt >= TL.scare && rt < TL.cut) {
+      // robot lense atlar ve bağırır
+      const u = rt - TL.scare;
+      st.shake = 1.0 + (rt >= TL.crack ? 0.5 : 0);
+      const cm = cam(t);
+      const k = Math.min(1.5, 0.35 + easeOut(u / 0.4) * 1.15);
+      face(cm, k, t);
+      if (u > 0.3) hands(u - 0.3, t);
+      // kızıl flaş ve alarm
+      c.fillStyle = `rgba(255,20,10,${0.2 + 0.12 * Math.sin(t * 50)})`;
+      c.fillRect(0, 0, W, H);
+      if (u < 0.14) { c.fillStyle = `rgba(255,255,255,${1 - u / 0.14})`; c.fillRect(0, 0, W, H); }
+      if (rt >= TL.crack) {
+        cracks(rt - TL.crack);
+        // lensten damlayan kan
+        c.fillStyle = "rgba(110,5,5,0.55)";
+        c.beginPath(); c.ellipse(W * 0.5, H * 0.46, H * 0.07, H * 0.05, 0, 0, 6.3); c.fill();
+        c.fillRect(W * 0.5 - 3, H * 0.46, 6, (rt - TL.crack) * H * 0.35);
+      }
+      glitch = rt >= TL.crack ? 1.7 : 1.0;
+      if (rt > TL.cut - 0.55) staticOver((rt - (TL.cut - 0.55)) / 0.55);
+      post(t, 1.4);
+      scanlines(0.16);
+      return glitch;
+    }
+    const pw = lampPower(rt);
+    const cm = cam(t);
+    const z = robotZ(rt);
+    corridor(cm, pw, 0, t);
+    if (z > 0) {
+      const lit = lightAt(z, pw);
+      // karanlıkta bile yalnızca gözler seçilsin
+      robot(cm, z, lit, 0, t, rt > 3.6 ? 1 : 0);
+    }
+    // sakin sahnede hafif yeşilimsi kamera tonu
+    c.save();
+    c.globalCompositeOperation = "multiply";
+    c.fillStyle = "rgb(188,226,210)";
+    c.fillRect(0, 0, W, H);
+    c.restore();
+    // ışık sönmeden önce yayın bozulur
+    if (win(rt, 1.5, 1.75) || win(rt, 2.3, 2.55) || win(rt, 2.9, 3.15) || win(rt, 3.25, 3.55)) glitch = 0.8;
+    if (rt >= TL.dark && rt < TL.scare) { glitch = 0.25 + (hash(Math.floor(t * 12)) < 0.12 ? 0.8 : 0); st.shake = 0.03; }
+    if (rt < 0.6) staticOver(0.55 * (1 - rt / 0.6));
+    post(t, rt >= TL.dark ? 0.6 : 0.25);
+    scanlines(0.14);
+    hud(t, rt);
+    return glitch;
+  }
+
+  // ---------------------------------------------------------------- oda, masa ve monitör
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function zoomAt(rt) {
+    const kf = [[0, 0.5, ease], [TL.dark, 0.68, ease], [TL.scare, 0.8, easeOut], [TL.scare + 0.14, 1.06, easeOut], [TL.crack, 1.3, ease], [TL.cut, 1.4, ease]];
+    if (rt < 0) return 0.5;
+    for (let i = 0; i < kf.length - 1; i++) {
+      const [a, va, fn] = kf[i], [b, vb] = kf[i + 1];
+      if (rt < b) return va + (vb - va) * fn((rt - a) / (b - a));
+    }
+    return kf[kf.length - 1][1];
+  }
+
+  function powerIcon(t) {
+    const cx = SW / 2, cy = SH / 2, r = SH * 0.075;
+    const pulse = 0.45 + 0.4 * Math.sin(t * 2.4);
+    mc.save();
+    mc.lineCap = "round";
+    mc.shadowColor = "rgba(255,70,50,0.9)"; mc.shadowBlur = SH * 0.05;
+    mc.strokeStyle = `rgba(255,96,78,${0.35 + pulse * 0.55})`;
+    mc.lineWidth = SH * 0.012;
+    mc.beginPath(); mc.arc(cx, cy, r, -Math.PI / 2 + 0.6, -Math.PI / 2 - 0.6 + Math.PI * 2, false); mc.stroke();
+    mc.beginPath(); mc.moveTo(cx, cy - r * 1.25); mc.lineTo(cx, cy - r * 0.2); mc.stroke();
+    mc.restore();
+  }
+
+  function compose(t, rt) {
+    const on = rt >= 0;
+    const portrait = SW < SH;
+    let s = zoomAt(rt) * (portrait ? 1.45 : 1);
+    s += Math.sin(t * 0.6) * 0.004;
+    const sh = on && rt >= TL.scare && rt < TL.cut ? 0.012 * SW * (rt >= TL.crack ? 1.4 : 1) : on && rt >= TL.dark && rt < TL.scare ? 0.0015 * SW : 0;
+    const shx = (Math.random() - 0.5) * sh * 2, shy = (Math.random() - 0.5) * sh * 2;
+
+    mc.setTransform(1, 0, 0, 1, 0, 0);
+    mc.globalAlpha = 1;
+    mc.globalCompositeOperation = "source-over";
+    mc.fillStyle = "#020304";
+    mc.fillRect(0, 0, SW, SH);
+
+    // ekran ışığı: odayı renklendirir
+    let glowA = 0, glowRgb = "130,215,190";
+    if (on) {
+      if (rt < TL.dark) glowA = 0.34 * clamp01(rt / TL.on);
+      else if (rt < TL.scare) glowA = 0.07;
+      else { glowA = 0.55; glowRgb = "255,50,36"; }
+    }
+
+    mc.save();
+    mc.translate(SW / 2 + shx, SH * 0.5 - SH * 0.05 * (1 - clamp01((s - 0.5) / 0.5)) + shy);
+    mc.scale(s, s);
+    mc.translate(-SW / 2, -SH / 2);
+
+    // arka duvar ve masa üzerine düşen ışık
+    if (glowA > 0) {
+      mc.save();
+      mc.globalCompositeOperation = "lighter";
+      const g = mc.createRadialGradient(SW / 2, SH / 2, SH * 0.2, SW / 2, SH / 2, SW * 1.05);
+      g.addColorStop(0, `rgba(${glowRgb},${glowA})`);
+      g.addColorStop(1, `rgba(${glowRgb},0)`);
+      mc.fillStyle = g;
+      mc.fillRect(-SW * 2, -SH * 2, SW * 5, SH * 5);
+      mc.restore();
+    }
+    // masa
+    const dy = SH * 1.13;
+    const dg = mc.createLinearGradient(0, dy, 0, dy + SH * 1.2);
+    dg.addColorStop(0, "#0d0f10"); dg.addColorStop(1, "#030404");
+    mc.fillStyle = dg;
+    mc.fillRect(-SW * 2, dy, SW * 5, SH * 3);
+    mc.fillStyle = `rgba(${glowRgb},${0.08 + glowA * 0.3})`;
+    mc.fillRect(-SW * 2, dy, SW * 5, Math.max(1, SH * 0.004));
+    // klavye
+    mc.fillStyle = "#08090a";
+    mc.beginPath(); mc.moveTo(SW * 0.2, dy + SH * 0.1); mc.lineTo(SW * 0.8, dy + SH * 0.1); mc.lineTo(SW * 0.86, dy + SH * 0.3); mc.lineTo(SW * 0.14, dy + SH * 0.3); mc.closePath(); mc.fill();
+    mc.fillStyle = `rgba(${glowRgb},${0.05 + glowA * 0.25})`;
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 18; k++) {
+      const u0 = 0.22 + k * 0.032 - r * 0.004, y0 = dy + SH * (0.12 + r * 0.045);
+      mc.fillRect(SW * u0, y0, SW * 0.026, SH * 0.028);
+    }
+    // kupa ve buhar
+    mc.fillStyle = "#15181a";
+    rr(mc, SW * 1.13, dy - SH * 0.09, SW * 0.06, SH * 0.1, SW * 0.008); mc.fill();
+    mc.strokeStyle = "rgba(180,190,195,0.12)"; mc.lineWidth = SH * 0.006;
+    for (let k = 0; k < 2; k++) {
+      mc.beginPath();
+      const x0 = SW * (1.15 + k * 0.02);
+      mc.moveTo(x0, dy - SH * 0.1);
+      mc.bezierCurveTo(x0 + Math.sin(t + k) * SW * 0.01, dy - SH * 0.16, x0 - Math.sin(t * 1.3 + k) * SW * 0.012, dy - SH * 0.22, x0 + Math.sin(t * 0.8) * SW * 0.01, dy - SH * 0.28);
+      mc.stroke();
+    }
+    // monitör ayağı ve çerçevesi
+    mc.fillStyle = "#0a0b0c";
+    mc.fillRect(SW * 0.45, SH * 1.0, SW * 0.1, SH * 0.14);
+    mc.beginPath(); mc.ellipse(SW / 2, dy, SW * 0.14, SH * 0.03, 0, 0, 6.3); mc.fill();
+    mc.fillStyle = "#0b0c0d";
+    rr(mc, -SW * 0.045, -SH * 0.07, SW * 1.09, SH * 1.15, SW * 0.02); mc.fill();
+    mc.strokeStyle = "rgba(160,175,185,0.16)"; mc.lineWidth = Math.max(1, SH * 0.004);
+    rr(mc, -SW * 0.045, -SH * 0.07, SW * 1.09, SH * 1.15, SW * 0.02); mc.stroke();
+    // durum LED'i
+    const ledOn = on ? (rt >= TL.scare ? "#ff2a1f" : "#3cff8a") : (Math.sin(t * 2.4) > -0.2 ? "#ff3a2a" : "#3a0d0a");
+    mc.fillStyle = ledOn;
+    mc.beginPath(); mc.arc(SW * 0.5, SH * 1.045, SH * 0.008, 0, 6.3); mc.fill();
+    mc.save(); mc.globalCompositeOperation = "lighter";
+    const lg = mc.createRadialGradient(SW * 0.5, SH * 1.045, 0, SW * 0.5, SH * 1.045, SH * 0.06);
+    lg.addColorStop(0, ledOn + "88"); lg.addColorStop(1, ledOn + "00");
+    mc.fillStyle = lg; mc.fillRect(SW * 0.4, SH * 0.97, SW * 0.2, SH * 0.15); mc.restore();
+
+    // ---- ekran
+    mc.save();
+    rr(mc, 0, 0, SW, SH, SW * 0.012);
+    mc.clip();
+    mc.fillStyle = "#010202";
+    mc.fillRect(0, 0, SW, SH);
+    if (!on) {
+      powerIcon(t);
+    } else if (rt < TL.off) {
+      c = fv.getContext("2d");
+      const glitch = feedScene(t, rt);
+      // açılış (CRT) ve kapanış (çizgiye çökme)
+      let dw = SW, dh = SH;
+      if (rt < TL.on) { const u = rt / TL.on; dw = SW * (0.03 + 0.97 * ease(u / 0.35)); dh = Math.max(SH * 0.008, SH * ease((u - 0.3) / 0.6)); }
+      else if (rt >= TL.cut) { const u = (rt - TL.cut) / (TL.off - TL.cut); dh = Math.max(SH * 0.006, SH * (1 - ease(u * 1.5))); dw = SW * (1 - ease((u - 0.65) / 0.35) * 0.97); }
+      const x0 = (SW - dw) / 2, y0 = (SH - dh) / 2;
+      const N = 20;
+      for (let i = 0; i < N; i++) {
+        let off = 0;
+        if (glitch > 0 && hash(i * 3.7 + Math.floor(t * 18)) < 0.12 * glitch) off = (hash(i + t * 9) - 0.5) * SW * 0.12 * glitch;
+        mc.drawImage(fv, 0, (i * H) / N, W, H / N + 1, x0 + off, y0 + (i * dh) / N, dw, dh / N + 1);
+      }
+      if (glitch > 0.2) {
+        mc.save(); mc.globalCompositeOperation = "screen"; mc.globalAlpha = Math.min(0.4, 0.2 * glitch);
+        mc.drawImage(fv, 0, 0, W, H, x0 + SW * 0.012 * glitch, y0, dw, dh);
+        mc.restore();
+      }
+      // dönen yayın bandı
+      const band = ((t * 0.35) % 1.3) - 0.15;
+      mc.fillStyle = "rgba(255,255,255,0.035)";
+      mc.fillRect(0, SH * band, SW, SH * 0.08);
+      if (rt < TL.on || rt >= TL.cut) {
+        const wl = rt < TL.on ? 1 - clamp01((rt / TL.on - 0.3) / 0.5) : clamp01((rt - TL.cut) / 0.12);
+        mc.fillStyle = `rgba(255,255,255,${0.9 * Math.max(0, Math.min(1, wl))})`;
+        mc.fillRect(x0, SH / 2 - Math.max(1, SH * 0.004), dw, Math.max(2, SH * 0.008));
+      }
+    } else if (rt < TL.off + 0.5) {
+      const k = 1 - (rt - TL.off) / 0.5;
+      mc.fillStyle = `rgba(255,255,255,${0.8 * k})`;
+      mc.beginPath(); mc.arc(SW / 2, SH / 2, Math.max(1, SH * 0.012 * k), 0, 6.3); mc.fill();
+    }
+    // cam yansıması
+    const rg = mc.createLinearGradient(0, 0, SW * 0.7, SH);
+    rg.addColorStop(0, "rgba(255,255,255,0.07)"); rg.addColorStop(0.4, "rgba(255,255,255,0)");
+    mc.fillStyle = rg; mc.fillRect(0, 0, SW, SH);
+    mc.restore();
+    mc.restore();
+
+    // genel vinyet + tane
+    mc.save();
+    mc.globalAlpha = 0.06 + (on && rt >= TL.scare ? 0.12 : 0);
+    mc.globalCompositeOperation = "overlay";
+    mc.translate(-((Math.random() * 128) | 0), -((Math.random() * 128) | 0));
+    mc.fillStyle = mc.createPattern(noiseCv, "repeat");
+    mc.fillRect(0, 0, SW + 128, SH + 128);
+    mc.restore();
+    const vg = mc.createRadialGradient(SW / 2, SH / 2, SH * 0.35, SW / 2, SH / 2, SH * 1.0);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.8)");
+    mc.fillStyle = vg; mc.fillRect(0, 0, SW, SH);
+  }
+
+  // t: toplam süre, run: güç düğmesine basıldıktan sonraki süre (-1: henüz basılmadı)
   function draw(t, run) {
     st.t = t;
-    const cm = cam(t);
-    let red = 0;
-    let pw = lamps(t, run);
-    // robot konumu
-    let z, mood = 0;
-    if (run < 0) {
-      // boşta: ışık söndükçe robot bir adım yaklaşır
-      const phase = Math.floor(t / 3.1);
-      z = Math.max(8.5, 14.5 - phase * 0.9 + Math.floor(phase / 7) * 6.3);
-      z = 14.5 - (phase % 7) * 0.85;
-      mood = 0;
-    } else if (run < 0.9) { z = 8.5; mood = 0; }
-    else if (run < 3.15) {
-      const u = (run - 0.9) / 2.25;
-      z = 8.5 - (8.5 - 1.5) * (u * u * 0.6 + u * 0.4);
-      mood = u > 0.35 ? 2 : 1;
-    } else z = 1.5;
-    if (run >= 2.2 && run < 3.15) red = 0.12 + 0.1 * Math.sin(t * 16);
-    st.shake = run >= 1.6 && run < 3.1 ? (run - 1.6) / 1.5 * 0.18 : 0;
-
-    const scare = run >= 3.1 && run < 3.85;
-    if (run >= 3.85) {
-      // kara ekran, parazit
-      c.fillStyle = "#000";
-      c.fillRect(0, 0, W, H);
-      if (run < 4.15) post(t, 1.5);
-      else {
-        glow(W / 2, H / 2, H * 0.8, "255,30,20", 0.06 + 0.04 * Math.sin(t * 9));
-        post(t, 0.3);
-      }
-      return;
-    }
-    if (scare) {
-      const k = (run - 3.1) / 0.75;
-      st.shake = 1.1;
-      const cm2 = cam(t);
-      face(cm2, Math.min(1.4, k * 1.6), t);
-      c.fillStyle = `rgba(255,20,10,${0.18 + 0.1 * Math.sin(t * 50)})`;
-      c.fillRect(0, 0, W, H);
-      if (run < 3.22) { c.fillStyle = `rgba(255,255,255,${1 - (run - 3.1) / 0.12})`; c.fillRect(0, 0, W, H); }
-      post(t, 1.2);
-      return;
-    }
-    corridor(cm, pw, red, t);
-    const lit = lightAt(z, pw);
-    robot(cm, z, lit, red, t, mood);
-    // yaklaşırken ışık çok sönük: ek kızıl alarm yanıp sönmesi
-    if (red > 0) { c.fillStyle = `rgba(255,0,0,${red * 0.4})`; c.fillRect(0, 0, W, H); }
-    // ani karanlık kareler
-    if (run >= 0 && run < 2.4 && hash(Math.floor(t * 20)) < 0.07) { c.fillStyle = "rgba(0,0,0,0.85)"; c.fillRect(0, 0, W, H); }
-    post(t, run >= 0 ? 0.5 + st.shake : 0.1);
+    c = fv.getContext("2d");
+    compose(t, run);
   }
 
   resize();
@@ -513,8 +801,8 @@ export function makeCinematic(cv) {
 
 
 // ------------------------------------------------------------------ açılış sekansı
-// Karanlık koridorda uzaktaki robot ışık söndükçe yaklaşır. Bir tıklama/tuş: ses + tam ekran açılır, robot koşarak
-// saldırır (jumpscare), ardından logo gelir ve menüye geçilir. Neredeyse hiç yazı yok.
+// Kapalı monitör (sadece titreyen güç simgesi). Tıklayınca: güvenlik kamerası açılır, sakin koridor, ışıklar gider,
+// karanlıkta yaklaşan kırmızı gözler, robot lense atlayıp bağırır, lens çatlar, yayın kesilir, logo gelir.
 export function runIntro({ snd }) {
   return new Promise((resolve) => {
     const root = $("bs");
@@ -522,36 +810,39 @@ export function runIntro({ snd }) {
     root.classList.remove("hidden");
     const go = $("bs-go");
     const logo = root.querySelector(".bs-logo");
-    const flash = root.querySelector(".bs-flash");
     const cv = $("bs-bg");
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     let cine = null;
     try { cine = makeCinematic(cv); } catch (e) { cine = null; }
     const dbg = /[?&]introdebug=([\d.]+)/.exec(location.search);
     const fast = /[?&]introfast/.test(location.search) ? 6 : 1;
-    let raf = 0, t0 = performance.now(), runAt = -1, entered = false, ended = false, scared = false, logoShown = false;
+    let raf = 0, t0 = performance.now(), runAt = -1, entered = false, ended = false, logoShown = false;
+    const fired = {};
+    const once = (k, fn) => { if (!fired[k]) { fired[k] = true; try { fn(); } catch (e) { /* */ } } };
 
     function frame(ts) {
       raf = requestAnimationFrame(frame);
       const t = (ts - t0) / 1000;
       const run = runAt < 0 ? -1 : ((ts - runAt) / 1000) * fast;
       if (cine) {
-        if (dbg) cine.draw(+dbg[1] + (+dbg[1] < 0 ? 0 : 0), +dbg[1] >= 50 ? +dbg[1] - 50 : -1);
+        if (dbg) cine.draw(+dbg[1], +dbg[1] >= 50 ? +dbg[1] - 50 : -1);
         else cine.draw(t, run);
       }
       if (run < 0) return;
-      if (!scared && run >= 3.1) {
-        scared = true;
-        try { snd.introScare(); } catch (e) { /* */ }
+      if (run >= TL.dark) once("dark", () => snd.introDark());
+      if (run >= TL.scare) once("scare", () => {
+        snd.introScare();
         root.classList.add("shake");
-        setTimeout(() => root.classList.remove("shake"), 650);
-      }
-      if (!logoShown && run >= 4.15) {
+        setTimeout(() => root.classList.remove("shake"), 1500);
+      });
+      if (run >= TL.crack) once("crack", () => snd.introCrack());
+      if (run >= TL.cut) once("cut", () => snd.introCut());
+      if (!logoShown && run >= TL.logo) {
         logoShown = true;
         logo.classList.add("show");
         try { snd.bootUp(); } catch (e) { /* */ }
       }
-      if (!ended && run >= 5.9) finish();
+      if (!ended && run >= TL.end) finish();
     }
     function finish() {
       ended = true;
@@ -574,7 +865,7 @@ export function runIntro({ snd }) {
       go.classList.add("hidden");
       root.classList.add("running");
       if (reduce) { logo.classList.add("show"); setTimeout(finish, 1200); return; }
-      try { snd.introRun(); } catch (e) { /* */ }
+      try { snd.introPower(); } catch (e) { /* */ }
       runAt = performance.now();
     }
     function onDown(e) {
@@ -589,7 +880,6 @@ export function runIntro({ snd }) {
     root.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey, true);
     go.classList.remove("hidden");
-    void flash;
     raf = requestAnimationFrame(frame);
   });
 }

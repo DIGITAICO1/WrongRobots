@@ -968,15 +968,79 @@ export function robotHit(g) {
   g.userData.flashT = 0.1;
 }
 
-// k: 0 -> 1 ölüm animasyonu
-export function robotDeathPose(g, k) {
+// Ölüm animasyonu, s: ölümden beri geçen saniye.
+// 0-0.3 elektrik şoku (kollar açılır, kafa geriye, çene açık, gözler beyaz parlar) -> 0.3-1.0 sendeleme ve diz çökme
+// -> 1.0-1.5 devrilme (yere çarpıp hafif sekme) -> 1.5-3.4 yerde seğirme, gözler tek tek söner -> 3.4-4.4 yere gömülme
+export const ROBOT_DEATH_LIFE = 4.4;
+export const ROBOT_DEATH_IMPACT = 1.45;
+const clampK = (v) => Math.max(0, Math.min(1, v));
+export function robotDeathPose(g, s, id = 0) {
   const u = g.userData;
-  const e = Math.min(1, k * 1.6);
-  g.rotation.x = -e * 1.45;
-  g.position.y = 0.26 * e * (u.scale || 1);
-  u.eyeMat.emissiveIntensity = Math.random() < 0.4 * (1 - k) ? 3 : 0.05;
-  u.haloMat.opacity = u.eyeMat.emissiveIntensity > 1 ? 0.6 : 0;
-  u.accentMat.emissiveIntensity = 0.05;
+  const sc = u.scale || 1;
+  if (!u.death) {
+    u.death = { x: g.position.x, z: g.position.z, side: (id | 0) % 2 ? 1 : -1, seed: Math.random() * 100 };
+    u.flashT = 0;
+    for (const m of u.mats) if (m.emissive) m.emissive.setHex(0x000000);
+    if (u.lod) { u.lod = false; for (const d of u.det) d.visible = true; }
+  }
+  const d = u.death, side = d.side;
+  const shock = clampK(s / 0.3);
+  const buckle = clampK((s - 0.3) / 0.7);
+  const topple = clampK((s - 1.0) / 0.45);
+  const fall = topple * topple;
+  const floorT = clampK((s - 1.45) / 1.95);          // 1 -> 0: yerdeki seğirme gücü
+  const amp = Math.max(0, 1 - floorT);
+  const tw = (f, k) => Math.sin(s * f + d.seed + k * 1.7);
+
+  // gövde: şokta sarsılır, çökerken öne/arkaya eğilir, sonra devrilir
+  let rx = 0, jx = 0, jz = 0;
+  if (s < 0.3) { jx = (Math.random() - 0.5) * 0.09; jz = (Math.random() - 0.5) * 0.09; }
+  else if (s < 1.0) { jx = (Math.random() - 0.5) * 0.02 * (1 - buckle); jz = (Math.random() - 0.5) * 0.02 * (1 - buckle); }
+  rx = side * 0.5 * buckle * (1 - topple);
+  rx += -side * 1.5 * fall;                           // yere uzanır (yüzüstü ya da sırtüstü)
+  if (s > 1.45) rx += -side * 0.07 * Math.exp(-(s - 1.45) * 7) * Math.cos((s - 1.45) * 22);   // sekme
+  g.rotation.x = rx;
+  const bend = Math.sin(buckle * Math.PI * 0.5);
+  g.position.set(d.x + jx, 0.26 * sc * fall - 0.22 * sc * bend * (1 - topple), d.z + jz);
+  if (s > 3.4) g.position.y -= ((s - 3.4) / 1.0) * 0.5 * sc;   // yere gömülür
+
+  // bacaklar: dizler bükülür
+  const kb = u.kneeBase || 0;
+  u.legL.rotation.x = -0.5 * bend * (1 - topple) + tw(31, 0) * 0.5 * amp * topple;
+  u.legR.rotation.x = -0.35 * bend * (1 - topple) + tw(27, 1) * 0.5 * amp * topple;
+  u.kneeL.rotation.x = kb + 1.1 * bend + tw(29, 2) * 0.4 * amp * topple;
+  u.kneeR.rotation.x = kb + 0.9 * bend + tw(25, 3) * 0.4 * amp * topple;
+
+  // kollar: şokta yanlara fırlar, sonra düşerken sallanır, yerde seğirir
+  const spread = (1 - shock * 0.0) * (s < 1.0 ? 1 - buckle * 0.6 : 0.4) * (s < 0.3 ? shock : 1);
+  u.armL.rotation.z = -0.9 * spread - tw(33, 4) * 0.35 * amp * topple;
+  u.armR.rotation.z = 0.9 * spread + tw(35, 5) * 0.35 * amp * topple;
+  const swing = s < 0.3 ? -1.1 * shock : -1.1 + 1.3 * topple;
+  u.armL.rotation.x = swing + (s < 0.3 ? Math.sin(s * 70) * 0.3 : 0) + tw(23, 6) * 0.6 * amp * topple;
+  u.armR.rotation.x = swing + (s < 0.3 ? Math.sin(s * 64 + 1) * 0.3 : 0) + tw(21, 7) * 0.6 * amp * topple;
+  u.elbowL.rotation.x = -0.4 - 0.5 * (s < 0.3 ? shock : 1) * 0.6 + tw(37, 8) * 0.4 * amp * topple;
+  u.elbowR.rotation.x = -0.4 - 0.5 * (s < 0.3 ? shock : 1) * 0.6 + tw(39, 9) * 0.4 * amp * topple;
+
+  // kafa ve çene
+  const shockHead = s < 0.3 ? -0.7 * shock : -0.7 + 0.8 * clampK((s - 0.3) / 0.7);
+  u.head.rotation.x = shockHead + tw(26, 10) * 0.25 * amp * topple;
+  u.head.rotation.y = tw(9, 11) * 0.6 * clampK(buckle) * (1 - topple * 0.5);
+  u.head.rotation.z = tw(17, 12) * 0.3 * amp;
+  if (u.jaw) u.jaw.rotation.x = (s < 0.3 ? 0.4 + shock * 0.7 : 1.1 - 0.9 * clampK((s - 0.3) / 1.2)) + Math.abs(tw(40, 13)) * 0.2 * amp;
+  u.torso.rotation.x = (u.hunch || 0) * (1 - topple);
+  u.torso.rotation.z = tw(14, 14) * 0.15 * amp * (s > 0.3 ? 1 : 0);
+  for (let i = 0; i < u.wires.length; i++) u.wires[i].rotation.z = Math.sin(s * 12 + i) * 0.4 * (s < 2 ? 1 : amp);
+  for (let i = 0; i < u.rags.length; i++) u.rags[i].rotation.x = 0.5 * Math.min(1, s * 2);
+  if (u.saw) u.saw.rotation.x += 0.25 * Math.max(0, 1 - s * 0.8);
+
+  // gözler: önce beyaz-sıcak parlama, sonra kırpışarak teker teker sönme
+  let ei;
+  if (s < 0.12) ei = 7;
+  else if (s < 2.9) ei = Math.random() < 0.55 * (1 - clampK((s - 0.12) / 2.8)) ? 3.2 : 0.06;
+  else ei = 0.03;
+  u.eyeMat.emissiveIntensity = ei;
+  u.haloMat.opacity = ei > 1 ? Math.min(0.7, ei * 0.12) : 0;
+  u.accentMat.emissiveIntensity = ei > 1 ? 0.8 : 0.04;
 }
 
 // ---------------------------------------------------------------- eşyalar (yerdeki ganimet)

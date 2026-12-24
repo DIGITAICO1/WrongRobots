@@ -5,7 +5,7 @@ import { Sound } from "./audio.js";
 import { runIntro, initChrome, makeBackdrop, goFullscreen } from "./fx.js";
 import { CS, EYE, WALK, SPRINT, PLAYER_R, GRAVITY, JUMP_V, clamp, lerp, lerpAngle } from "./shared.js";
 import {
-  createAvatar, createGun, animateAvatar, makeNameTag, createRobot, animateRobot, robotHit, robotDeathPose,
+  createAvatar, createGun, animateAvatar, makeNameTag, createRobot, animateRobot, robotHit, robotDeathPose, ROBOT_DEATH_LIFE, ROBOT_DEATH_IMPACT,
   SUITS, VISORS, PATCHES, ITEM_NAMES, ITEM_ICON, ITEM_COLOR,
 } from "./models.js";
 import { buildWorld } from "./world.js";
@@ -231,7 +231,6 @@ function renderIntro() {
   const box = $("intro");
   box.textContent = "";
   box.appendChild(el("p", "tag", t("story.tagline")));
-  tt("story.intro").forEach((x) => box.appendChild(el("p", "", x)));
 }
 
 function menuError(msg) {
@@ -328,11 +327,8 @@ function renderLobby() {
   const allReady = others.every((p) => p.rd);
   const enough = r.players.length >= r.min;
   $("btn-start").disabled = !(enough && allReady);
-  let info = "";
-  if (!enough) info = t("ui.need_players", { n: r.min });
-  else if (!allReady) info = t("ui.wait_ready");
-  else info = isHost ? t("ui.start_hint") : t("ui.wait_captain");
-  $("lobby-info").textContent = info;
+  void enough;
+  $("lobby-info").textContent = "";
   renderSettings();
 }
 
@@ -1444,8 +1440,77 @@ class Game {
     const r = this.robots.get(id);
     let obj;
     if (r) { obj = r.obj; this.robots.delete(id); } else { obj = createRobot(0); obj.position.set(x, 0, z); this.scene.add(obj); }
-    this.ghosts.push({ obj, t: 0, lv: ev[4] });
+    this.ghosts.push({ obj, t: 0, lv: ev[4], id });
     if (ev[4] === this.lv) snd.robotDie(snd.spatial(this.dist(x, z), 40), this.pan(x, z));
+    this.deathFx(obj.position.x, obj.position.z, ev[4], (obj.userData && obj.userData.scale) || 1);
+  }
+
+  // ölen robotun kıvılcımları ve dumanı: ilk şok, kafa/gövde çarpması, yere düşüş anı ve sonrasında kesik kesik çıtırtı
+  deathFx(x, z, lv, sc) {
+    const sparkGeo = this._sparkGeo || (this._sparkGeo = new THREE.BoxGeometry(0.03, 0.03, 0.14));
+    const sparkMat = this._sparkMat || (this._sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc060 }));
+    const smokeGeo = this._smokeGeo || (this._smokeGeo = new THREE.SphereGeometry(0.2, 7, 5));
+    const grp = new THREE.Group();
+    grp.position.set(x, 0, z);
+    this.scene.add(grp);
+    const sparks = [], smoke = [];
+    const spawnSpark = (hmin, hmax, power) => {
+      if (sparks.length > 70) return;
+      const m = new THREE.Mesh(sparkGeo, sparkMat);
+      m.position.set((Math.random() - 0.5) * 0.4, (hmin + Math.random() * (hmax - hmin)) * sc, (Math.random() - 0.5) * 0.4);
+      const a = Math.random() * 6.283, sp = (0.6 + Math.random() * 2.4) * power;
+      m.userData = { vx: Math.cos(a) * sp, vy: (1 + Math.random() * 3) * power, vz: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.6, age: 0 };
+      m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      grp.add(m);
+      sparks.push(m);
+    };
+    const spawnSmoke = (h) => {
+      if (smoke.length > 12) return;
+      const mat = new THREE.MeshBasicMaterial({ color: 0x1c1d1f, transparent: true, opacity: 0.4, depthWrite: false });
+      const m = new THREE.Mesh(smokeGeo, mat);
+      m.position.set((Math.random() - 0.5) * 0.5, h * sc, (Math.random() - 0.5) * 0.5);
+      m.userData = { vy: 0.35 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.25, age: 0, life: 1.6 + Math.random() * 0.9 };
+      grp.add(m);
+      smoke.push(m);
+    };
+    const burst = (n, a, b, p) => { for (let i = 0; i < n; i++) spawnSpark(a, b, p); };
+    burst(22, 0.4, 1.9, 1.15);
+    const life = ROBOT_DEATH_LIFE - 0.3;
+    let prev = 0, acc = 0, accS = 0, headBurst = false, hit = false;
+    this.fx.push({
+      life, t: 0,
+      upd: (k) => {
+        const tt = k * life, dt = Math.max(0, tt - prev);
+        prev = tt;
+        grp.visible = lv === this.viewLv;
+        if (!headBurst && tt > 0.3) { headBurst = true; burst(10, 1.5, 2.0, 0.9); }
+        if (!hit && tt > ROBOT_DEATH_IMPACT) { hit = true; burst(18, 0.05, 0.4, 1.3); }
+        acc += dt * (tt < 1.5 ? 14 : tt < 3.0 ? 7 * (1 - (tt - 1.5) / 1.5) : 0);
+        while (acc >= 1) { acc--; spawnSpark(0.2, tt < 1.4 ? 1.8 : 0.6, 0.8); }
+        accS += dt * (tt > 0.4 && tt < 3.2 ? 5 : 0);
+        while (accS >= 1) { accS--; spawnSmoke(tt < 1.4 ? 1.6 : 0.5); }
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const m = sparks[i], d = m.userData;
+          d.age += dt;
+          d.vy -= 9.8 * dt;
+          m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt;
+          if (m.position.y < 0.03) { m.position.y = 0.03; d.vy *= -0.3; d.vx *= 0.6; d.vz *= 0.6; }
+          m.rotation.x += dt * 9;
+          m.scale.setScalar(Math.max(0.01, 1 - d.age / d.life));
+          if (d.age >= d.life) { grp.remove(m); sparks.splice(i, 1); }
+        }
+        for (let i = smoke.length - 1; i >= 0; i--) {
+          const m = smoke[i], d = m.userData;
+          d.age += dt;
+          m.position.y += d.vy * dt; m.position.x += d.vx * dt;
+          const u = d.age / d.life;
+          m.scale.setScalar(1 + u * 2.6);
+          m.material.opacity = 0.4 * (1 - u);
+          if (d.age >= d.life) { grp.remove(m); m.material.dispose(); smoke.splice(i, 1); }
+        }
+      },
+      done: () => { this.scene.remove(grp); for (const m of smoke) m.material.dispose(); },
+    });
   }
 
   // ---------------------------------------------------------------- ana döngü
@@ -1618,8 +1683,8 @@ class Game {
       const g = this.ghosts[i];
       g.t += dt;
       g.obj.visible = g.lv === undefined || g.lv === this.viewLv;
-      robotDeathPose(g.obj, g.t / 1.2);
-      if (g.t > 1.6) { this.scene.remove(g.obj); this.ghosts.splice(i, 1); }
+      robotDeathPose(g.obj, g.t, g.id);
+      if (g.t > ROBOT_DEATH_LIFE) { this.scene.remove(g.obj); this.ghosts.splice(i, 1); }
     }
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
