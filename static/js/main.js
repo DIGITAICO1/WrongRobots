@@ -5,7 +5,7 @@ import { Sound } from "./audio.js";
 import { runIntro, initChrome, makeBackdrop, goFullscreen } from "./fx.js";
 import { CS, EYE, WALK, SPRINT, PLAYER_R, GRAVITY, JUMP_V, clamp, lerp, lerpAngle } from "./shared.js";
 import {
-  createAvatar, animateAvatar, makeNameTag, createRobot, animateRobot, robotHit, robotDeathPose,
+  createAvatar, createGun, animateAvatar, makeNameTag, createRobot, animateRobot, robotHit, robotDeathPose,
   SUITS, VISORS, PATCHES, ITEM_NAMES, ITEM_ICON, ITEM_COLOR,
 } from "./models.js";
 import { buildWorld } from "./world.js";
@@ -496,7 +496,7 @@ class Game {
         e.avatar = createAvatar(p.pf);
         e.tag = makeNameTag(p.name);
         e.avatar.add(e.tag);
-        const spot = new THREE.SpotLight(0xdfe8ff, 0, 26, 0.5, 0.6, 1.2);
+        const spot = new THREE.SpotLight(0xdfe8ff, 0, 26, 0.78, 0.8, 1.2);
         spot.position.set(0.2, 1.45, 0.25);
         const tgt = new THREE.Object3D();
         tgt.position.set(0.2, 1.3, 8);
@@ -510,26 +510,50 @@ class Game {
     }
 
     // el feneri + silah (kameraya bağlı)
-    this.flash = new THREE.SpotLight(0xe6eeff, 0, 36, 0.5, 0.55, 1.1);
+    this.flash = new THREE.SpotLight(0xe6eeff, 0, 40, 0.88, 0.85, 1.05);
     this.flash.position.set(0, 0, 0);
     const ft = new THREE.Object3D();
     ft.position.set(0, 0, -10);
     this.camera.add(this.flash, ft);
     this.flash.target = ft;
     this.gun = new THREE.Group();
-    const gunMat = new THREE.MeshStandardMaterial({ color: 0x5c646c, roughness: 0.4, metalness: 0.7 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.42), gunMat);
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.07), new THREE.MeshStandardMaterial({ color: 0x1c1f23 }));
-    grip.position.set(0, -0.1, 0.12);
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.18), new THREE.MeshStandardMaterial({ color: 0x49d6ff, emissive: 0x49d6ff, emissiveIntensity: 1.6 }));
-    core.position.set(0, 0.06, -0.02);
+    const wp = createGun();
+    wp.scale.setScalar(0.8);
+    this.gun.add(wp);
+    {
+      // birinci şahıs kolları: kol, eldiven; silahla birlikte geri teper
+      const suitHex = SUITS[(S.profile.suit | 0) % SUITS.length];
+      const sleeve = new THREE.MeshStandardMaterial({ color: suitHex, roughness: 0.85 });
+      const glove = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.95 });
+      const mkFpArm = (hand, elbow) => {
+        const dx = elbow[0] - hand[0], dy = elbow[1] - hand[1], dz = elbow[2] - hand[2];
+        const len = Math.hypot(dx, dy, dz);
+        const grp = new THREE.Group();
+        grp.rotation.order = "YXZ";
+        grp.rotation.set(-Math.asin(dy / len), Math.atan2(dx, dz), 0);
+        grp.position.set((hand[0] + elbow[0]) / 2, (hand[1] + elbow[1]) / 2, (hand[2] + elbow[2]) / 2);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.038, len, 10), sleeve);
+        cyl.rotation.x = Math.PI / 2;
+        grp.add(cyl);
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.05, 10), glove);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.z = -len / 2 + 0.06;
+        grp.add(cuff);
+        this.gun.add(grp);
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.07, 0.1), glove);
+        gl.position.set(hand[0], hand[1], hand[2]);
+        this.gun.add(gl);
+      };
+      mkFpArm([0, -0.062, 0.024], [0.14, -0.36, 0.5]);
+      mkFpArm([0, -0.026, -0.3], [-0.3, -0.34, 0.3]);
+    }
     this.muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.95 }));
-    this.muzzle.position.set(0, 0, -0.27);
+    this.muzzle.position.set(0, 0.005, -0.64);
     this.muzzle.visible = false;
     this.muzzleLight = new THREE.PointLight(0x7fdcff, 0, 9, 2);
-    this.muzzleLight.position.set(0, 0, -0.4);
-    this.gun.add(body, grip, core, this.muzzle, this.muzzleLight);
-    this.gun.position.set(0.24, -0.22, -0.5);
+    this.muzzleLight.position.set(0, 0, -0.75);
+    this.gun.add(this.muzzle, this.muzzleLight);
+    this.gun.position.set(0.19, -0.2, -0.38);
     this.camera.add(this.gun);
 
     this.keys = new Set();
@@ -1268,7 +1292,7 @@ class Game {
       } else if (k === "copen") {
         this.world.setCont(ev[1], 1, ev[3]);
         const c = this.world.conts[ev[1]];
-        if (c && c.lv === this.lv) snd.locker(snd.spatial(this.dist(c.obj.position.x, c.obj.position.z), 25), this.pan(c.obj.position.x, c.obj.position.z));
+        if (c && c.lv === this.lv) (c.kind === "chest" ? snd.chestOpen : snd.locker).call(snd, snd.spatial(this.dist(c.obj.position.x, c.obj.position.z), 25), this.pan(c.obj.position.x, c.obj.position.z));
       } else if (k === "ctake") this.world.setContLoot(ev[1], 0);
       else if (k === "iadd") this.world.addItem(ev[1], ev[2], ev[3], ev[4], ev[5], ev[6] || 0);
       else if (k === "irem") this.world.removeItem(ev[1]);
@@ -1294,7 +1318,15 @@ class Game {
           else { snd.lift(false); $("travel-text").textContent = `${t("lift.title")} → ${t("lift.f" + ev[2])}`; $("travel").classList.remove("hidden"); this.closeLift(); }
         }
       } else if (k === "scare") this.onScare(ev);
-      else if (k === "msg") { if (me) toast(t("msg." + ev[2]), 2600); }
+      else if (k === "msg") {
+        if (me) {
+          toast(t("msg." + ev[2]), 2600);
+          if (String(ev[2]).startsWith("locked")) {
+            const dd = this.world.rattleNear(this.lv, this.x, this.z);
+            if (dd) snd.bang(0.5, this.pan(dd.x, dd.z));
+          }
+        }
+      }
       else if (k === "use") { if (me) ev[2] === "battery" ? snd.battery() : snd.heal(); }
       else if (k === "dodge") { if (me) snd.dodge(); }
       else if (k === "bark") this.onBark(ev);
@@ -1572,9 +1604,9 @@ class Game {
       r.x = s.x; r.z = s.z;
       r.obj.position.set(s.x, 0, s.z);
       r.obj.rotation.y = s.ry;
-      animateRobot(r.obj, r.state, r.speed, this.time, dt, r.id);
+      const d = here && r.lv === this.lv ? this.dist(r.x, r.z) : 99;
+      animateRobot(r.obj, r.state, r.speed, this.time, dt, r.id, d > 15);
       if (here && r.lv === this.lv) {
-        const d = this.dist(r.x, r.z);
         if (r.state !== 5 && d < nearest) { nearest = d; nearestState = r.state; }
       }
     }
@@ -1654,16 +1686,16 @@ class Game {
     if (this.shake > 0) { sx = (Math.random() - 0.5) * this.shake * 0.12; sy = (Math.random() - 0.5) * this.shake * 0.12; }
     cam.position.set(x, y, z);
     cam.rotation.set(pitch + sy, yaw + sx, this.st === 1 ? 0.35 : 0);
-    let inten = flOn ? 55 : 0;
+    let inten = flOn ? 62 : 0;
     if (inten && this.st === 0 && this.bat < 15) inten *= Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.1 ? 0.9 : 0.15;
     if (this.st !== 2 && !this.hl) {   // el feneri yokken: yakın çevreyi gösteren geniş, zayıf bir parıltı
       this.flash.angle = 1.15; this.flash.penumbra = 1; this.flash.distance = 18;
       inten = 14;
-    } else { this.flash.angle = 0.5; this.flash.penumbra = 0.55; this.flash.distance = 36; }
+    } else { this.flash.angle = 0.88; this.flash.penumbra = 0.85; this.flash.distance = 40; }
     this.ambient.intensity = this.hl ? 0.95 : 1.6;
     this.flash.intensity = this.blackout > 0.9 ? 0 : inten;
     this.gun.visible = this.st === 0;
-    this.gun.position.z = -0.5 + this.recoil * 0.07;
+    this.gun.position.z = -0.38 + this.recoil * 0.07;
     this.gun.rotation.x = this.recoil * 0.08;
   }
 

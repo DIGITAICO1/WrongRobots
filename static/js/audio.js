@@ -233,10 +233,13 @@ export class Sound {
       const loop = () => {
         if (!this.ambOn) return;
         const r = Math.random();
-        if (r < 0.45) this.tone({ type: "sine", f: 180 + Math.random() * 400, f2: 120 + Math.random() * 100, dur: 1.6, gain: 0.05, pan: Math.random() * 2 - 1 });
-        else if (r < 0.8) this.burst({ dur: 0.5, f: 800, q: 6, type: "bandpass", gain: 0.06, pan: Math.random() * 2 - 1 });
+        if (r < 0.2) { const pn = Math.random() * 2 - 1; const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) setTimeout(() => this.ambOn && this.drip(0.8, pn), i * (700 + Math.random() * 900)); }
+        else if (r < 0.3) this.clang(0.45, Math.random() * 2 - 1);
+        else if (r < 0.4) this.creak(0.7, Math.random() * 2 - 1);
+        else if (r < 0.6) this.tone({ type: "sine", f: 180 + Math.random() * 400, f2: 120 + Math.random() * 100, dur: 1.6, gain: 0.05, pan: Math.random() * 2 - 1 });
+        else if (r < 0.85) this.burst({ dur: 0.5, f: 800, q: 6, type: "bandpass", gain: 0.06, pan: Math.random() * 2 - 1 });
         else this.tone({ type: "sawtooth", f: 90, f2: 55, dur: 1.5, gain: 0.04, pan: Math.random() * 2 - 1 });
-        this.ambTimer = setTimeout(loop, 4000 + Math.random() * 9000);
+        this.ambTimer = setTimeout(loop, 2500 + Math.random() * 6000);
       };
       this.ambTimer = setTimeout(loop, 3000);
     } else if (!on && this.ambOn) {
@@ -250,18 +253,77 @@ export class Sound {
   }
 
   // ---- yeni sesler
+  // su birikintisine basış: ıslak şapırtı + damlacıklar
   splash(vol = 1, pan = 0) {
-    this.burst({ dur: 0.22, f: 1800, f2: 500, q: 0.8, type: "bandpass", gain: 0.3, vol, pan });
-    this.tone({ type: "sine", f: 300, f2: 120, dur: 0.12, gain: 0.08, vol, pan });
+    this.burst({ dur: 0.26, f: 2200, f2: 380, q: 0.7, type: "bandpass", gain: 0.34, vol, pan });
+    this.burst({ dur: 0.1, f: 600, f2: 200, gain: 0.3, vol, pan });
+    this.tone({ type: "sine", f: 340, f2: 110, dur: 0.14, gain: 0.09, vol, pan });
+    for (let i = 0; i < 3; i++) this.tone({ type: "sine", f: 900 + Math.random() * 900, f2: 400, dur: 0.05, gain: 0.04, vol, pan, delay: 0.1 + i * 0.06 + Math.random() * 0.05 });
   }
+  drip(vol = 1, pan = 0) {
+    const f = 1100 + Math.random() * 900;
+    this.tone({ type: "sine", f, f2: f * 0.5, dur: 0.09, gain: 0.07, vol, pan, attack: 0.002 });
+    this.tone({ type: "sine", f: f * 1.5, f2: f * 0.7, dur: 0.06, gain: 0.025, vol, pan, delay: 0.14 });
+  }
+  // kapı: kilit çözülme, hidrolik tıslama, motor inlemesi, kayış gürültüsü, sonda ağır çarpma
   door(vol = 1, pan = 0) {
-    this.tone({ type: "sawtooth", f: 70, f2: 45, dur: 0.7, gain: 0.25, vol, pan });
-    this.burst({ dur: 0.6, f: 500, f2: 200, q: 2, gain: 0.25, vol, pan });
-    this.burst({ dur: 0.08, f: 2500, type: "highpass", gain: 0.3, delay: 0.62, vol, pan });
+    this.burst({ dur: 0.05, f: 2800, type: "highpass", gain: 0.35, vol, pan });                           // elektrikli kilit
+    this.tone({ type: "square", f: 240, f2: 150, dur: 0.07, gain: 0.12, vol, pan, delay: 0.03 });
+    this.burst({ dur: 0.5, f: 5500, f2: 2500, type: "bandpass", q: 0.8, gain: 0.2, vol, pan, delay: 0.1 });   // hidrolik tıslama
+    this.tone({ type: "sawtooth", f: 90, f2: 150, dur: 0.9, gain: 0.1, vol, pan, attack: 0.15, delay: 0.12 });   // motor
+    this.tone({ type: "sine", f: 420, f2: 640, dur: 0.7, gain: 0.025, vol, pan, attack: 0.2, delay: 0.15 });
+    this.burst({ dur: 0.85, f: 260, f2: 140, q: 3, gain: 0.3, vol, pan, delay: 0.14 });                  // kanat sürtünmesi
+    this.burst({ dur: 0.09, f: 400, f2: 80, gain: 0.45, vol, pan, delay: 0.98 });                       // son çarpma
+    this.tone({ type: "sine", f: 70, f2: 35, dur: 0.3, gain: 0.3, vol, pan, delay: 0.98 });
   }
+  // dolap: menteşe gıcırtısı + sürgü şakırtısı + içi boş kasa yankısı
   locker(vol = 1, pan = 0) {
-    this.burst({ dur: 0.1, f: 1800, type: "bandpass", q: 3, gain: 0.4, vol, pan });
-    this.tone({ type: "square", f: 160, f2: 90, dur: 0.18, gain: 0.15, delay: 0.04, vol, pan });
+    this.burst({ dur: 0.07, f: 2200, type: "bandpass", q: 4, gain: 0.4, vol, pan });                      // sürgü
+    this.tone({ type: "square", f: 180, f2: 100, dur: 0.1, gain: 0.12, vol, pan, delay: 0.03 });
+    this.tone({ type: "sawtooth", f: 380, f2: 620, dur: 0.38, gain: 0.07, vol, pan, attack: 0.08, delay: 0.1 });   // gıcırtı
+    this.tone({ type: "sawtooth", f: 520, f2: 330, dur: 0.25, gain: 0.04, vol, pan, delay: 0.3 });
+    this.burst({ dur: 0.25, f: 900, f2: 300, q: 5, type: "bandpass", gain: 0.2, vol, pan, delay: 0.42 });     // metal tınısı
+    this.tone({ type: "sine", f: 150, f2: 110, dur: 0.35, gain: 0.1, vol, pan, delay: 0.42 });
+  }
+  // yerde duran sandık kapağı
+  chestOpen(vol = 1, pan = 0) {
+    this.burst({ dur: 0.08, f: 1500, type: "bandpass", q: 3, gain: 0.35, vol, pan });
+    this.tone({ type: "sawtooth", f: 200, f2: 330, dur: 0.5, gain: 0.07, vol, pan, attack: 0.1, delay: 0.06 });
+    this.burst({ dur: 0.12, f: 300, f2: 90, gain: 0.35, vol, pan, delay: 0.55 });
+  }
+  clang(vol = 1, pan = 0) {
+    const f = 300 + Math.random() * 250;
+    this.burst({ dur: 0.05, f: 3000, type: "highpass", gain: 0.3, vol, pan });
+    this.tone({ type: "square", f, f2: f * 0.97, dur: 0.9, gain: 0.05, vol, pan });
+    this.tone({ type: "sine", f: f * 2.76, dur: 0.6, gain: 0.04, vol, pan });
+    this.tone({ type: "sine", f: f * 5.4, dur: 0.35, gain: 0.025, vol, pan });
+  }
+  creak(vol = 1, pan = 0) {
+    this.tone({ type: "sawtooth", f: 140 + Math.random() * 60, f2: 260 + Math.random() * 120, dur: 1.1, gain: 0.04, vol, pan, attack: 0.3 });
+  }
+  // açılış jumpscare'i: yaklaşan ayak sesleri, yükselen gerilim ve çığlık
+  introRun() {
+    if (!this.ctx) return;
+    this.tone({ type: "sine", f: 40, f2: 70, dur: 3.3, gain: 0.35, attack: 1.0 });
+    this.tone({ type: "sawtooth", f: 55, f2: 220, dur: 3.2, gain: 0.07, attack: 1.5 });
+    this.burst({ dur: 3.2, f: 300, f2: 6000, type: "bandpass", q: 3, gain: 0.07 });
+    let t = 1.2;
+    let gap = 0.5;
+    while (t < 3.1) {
+      const v = 0.5 + (t - 1.2) / 1.9 * 0.9;
+      this.tone({ type: "sine", f: 90, f2: 40, dur: 0.18, gain: 0.5 * v, delay: t });
+      this.burst({ dur: 0.07, f: 1200, f2: 200, gain: 0.35 * v, delay: t });
+      t += gap;
+      gap = Math.max(0.17, gap * 0.82);
+    }
+  }
+  introScare() {
+    if (!this.ctx) return;
+    this.burst({ dur: 1.0, f: 8000, f2: 300, q: 0.7, gain: 0.95 });
+    this.tone({ type: "sawtooth", f: 1100, f2: 140, dur: 0.9, gain: 0.55 });
+    this.tone({ type: "sawtooth", f: 1330, f2: 160, dur: 0.9, gain: 0.35 });
+    this.tone({ type: "square", f: 233, f2: 70, dur: 1.1, gain: 0.4 });
+    this.tone({ type: "sine", f: 55, f2: 25, dur: 1.6, gain: 0.9 });
   }
   lift(arrive) {
     if (arrive) {

@@ -457,52 +457,73 @@ export function buildWorld(scene, map) {
       L.signs.push(sign);
     }
 
-    // --- kapılar: sabit çerçeve + yukarı kayan kapak (iç pencere, panel, tehlike şeridi, kart okuyucu)
+    // --- kapılar: sabit çerçeve + iki kanatlı, yana kayan sanayi kapısı (pistonlar, şeritler, cam, kart okuyucu)
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x050a0c, emissive: 0x0c2a30, emissiveIntensity: 0.6, metalness: 0.9, roughness: 0.15 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0x14181b, roughness: 0.7, metalness: 0.7 });
     for (const d of info.doors) {
       const wallsLR = !near(d.cx - 1, d.cz) && !near(d.cx + 1, d.cz);   // sağ-solu duvar: geçit z boyunca, kapak x boyunca
-      const w = wallsLR ? [cs, wallH * 0.98, 0.28] : [0.28, wallH * 0.98, cs];
+      const dh = wallH * 0.98;
       const col = d.kind === "g" ? 0x7a1b17 : d.kind === "k" ? (lv === 1 ? 0x5a1d1a : 0x1a2d5a) : 0x5e6670;
       const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.7 });
       const dcx = (d.cx + 0.5) * cs, dcz = (d.cz + 0.5) * cs;
-      const slab = new THREE.Group();
-      const body = new THREE.Mesh(boxGeo, mat);
-      body.scale.set(...w);
-      body.position.y = w[1] / 2;
-      slab.add(body);
-      const along = (a, y, n) => (wallsLR ? [a, y, n] : [n, y, a]);   // kapak yerel eksenleri: a = genişlik boyunca, n = kalınlık boyunca
+      const slab = new THREE.Group();   // kanatların ortak kökü (kapı ekseni)
+      const ax = (a_, y, n) => (wallsLR ? [a_, y, n] : [n, y, a_]);   // a_ = kapı genişliği boyunca, n = kalınlık boyunca
       const sz = (wd, ht, th_) => (wallsLR ? [wd, ht, th_] : [th_, ht, wd]);
       const panelMat = new THREE.MeshStandardMaterial({ color: 0x23282c, roughness: 0.6, metalness: 0.7 });
-      for (const sgn of [-1, 1]) {
-        const panel = new THREE.Mesh(boxGeo, panelMat); panel.scale.set(...sz(cs * 0.8, 1.0, 0.04)); panel.position.set(...along(0, 0.8, sgn * 0.15));
-        slab.add(panel);
-        const win = new THREE.Mesh(boxGeo, glassMat); win.scale.set(...sz(0.55, 0.45, 0.04)); win.position.set(...along(0, 2.35, sgn * 0.15));
-        slab.add(win);
-      }
-      const stripe = new THREE.Mesh(boxGeo, hazMat);
-      stripe.scale.set(...sz(cs, 0.3, 0.3)); stripe.position.y = 1.55;
-      slab.add(stripe);
       const ledMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x39ff6a, emissiveIntensity: 1.2 });
+      const leaves = [];
       for (const sgn of [-1, 1]) {
+        const leaf = new THREE.Group();
+        const lw_ = cs / 2 + 0.03;
+        const add = (geo, m, a_, y, n, wd, ht, th_) => {
+          const o = new THREE.Mesh(geo, m);
+          o.scale.set(...sz(wd, ht, th_));
+          o.position.set(...ax(a_, y, n));
+          leaf.add(o);
+          return o;
+        };
+        const ca = sgn * (cs / 4);   // kanat merkezi
+        add(boxGeo, mat, ca, dh / 2, 0, lw_, dh, 0.22);
+        for (const nsg of [-1, 1]) {
+          // iki yüzde çıkıntılı panel, yatay nervürler ve cıvatalar
+          add(boxGeo, panelMat, ca, 0.85, nsg * 0.125, lw_ * 0.8, 1.2, 0.04);
+          add(boxGeo, panelMat, ca, 2.6, nsg * 0.125, lw_ * 0.8, 0.55, 0.04);
+          for (let i = 0; i < 4; i++) add(boxGeo, ribMat, ca, 0.35 + i * 0.28, nsg * 0.15, lw_ * 0.74, 0.05, 0.03);
+          add(boxGeo, glassMat, ca, 2.1, nsg * 0.14, 0.5, 0.42, 0.04);
+          for (const [bx, by] of [[0.7, 0.2], [-0.7, 0.2], [0.7, 1.5], [-0.7, 1.5]]) add(boxGeo, ribMat, ca + bx * sgn * 0.8, by, nsg * 0.15, 0.06, 0.06, 0.04);
+        }
+        // iç kenar tehlike şeridi
+        add(boxGeo, hazMat, sgn * 0.08, 1.55, 0, 0.16, 0.5, 0.26);
+        add(boxGeo, hazMat, sgn * 0.08, 0.15, 0, 0.16, 0.3, 0.26);
+        // iç kenarda ışık şeridi (kanatlar kapanınca tek şerit)
         const led = new THREE.Mesh(boxGeo, ledMat);
-        led.scale.set(...(wallsLR ? [0.3, 0.3, 0.1] : [0.1, 0.3, 0.3]));
-        led.position.set(wallsLR ? 1.5 : sgn * 0.17, 1.5, wallsLR ? sgn * 0.17 : 1.5);
-        slab.add(led);
+        led.scale.set(...sz(0.04, dh * 0.7, 0.3));
+        led.position.set(...ax(sgn * 0.02, dh * 0.5, 0));
+        leaf.add(led);
+        slab.add(leaf);
+        leaves.push(leaf);
       }
       slab.position.set(dcx, 0, dcz);
       group.add(slab);
-      // sabit çerçeve
+      // sabit çerçeve: dikmeler, üst kasa, piston kutuları, uyarı ışığı
       for (const sgn of [-1, 1]) {
         B.add("djamb", boxGeo, darkMat, ...(wallsLR ? [dcx + sgn * (cs / 2 - 0.12), wallH / 2, dcz] : [dcx, wallH / 2, dcz + sgn * (cs / 2 - 0.12)]), 0, ...(wallsLR ? [0.26, wallH, 0.5] : [0.5, wallH, 0.26]));
       }
       B.add("dhead", boxGeo, darkMat, dcx, wallH - 0.2, dcz, 0, ...(wallsLR ? [cs, 0.4, 0.5] : [0.5, 0.4, cs]));
+      for (const sgn of [-1, 1]) {
+        B.add("dpis", cylGeo, steelMat, ...(wallsLR ? [dcx + sgn * 1.0, wallH - 0.5, dcz + 0.3] : [dcx + 0.3, wallH - 0.5, dcz + sgn * 1.0]), 0, 0.06, 1.0, 0.06, ...(wallsLR ? [0, 1.5708] : [1.5708, 0]));
+      }
+      const beacon = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0x331100, emissive: 0xff7a1a, emissiveIntensity: 0 }));
+      beacon.scale.set(0.2, 0.12, 0.2);
+      beacon.position.set(dcx, wallH - 0.5, dcz);
+      group.add(beacon);
       // kart okuyucu (kapı rengiyle aynı LED)
       const rd = new THREE.Mesh(boxGeo, panelMat); rd.scale.set(...(wallsLR ? [0.22, 0.36, 0.1] : [0.1, 0.36, 0.22]));
       rd.position.set(...(wallsLR ? [dcx + cs / 2 - 0.12, 1.4, dcz + 0.3] : [dcx + 0.3, 1.4, dcz + cs / 2 - 0.12]));
       const rdLed = new THREE.Mesh(boxGeo, ledMat); rdLed.scale.set(0.1, 0.06, 0.04);
       rdLed.position.set(rd.position.x, 1.5, rd.position.z + (wallsLR ? 0.07 : 0)); if (!wallsLR) { rdLed.scale.set(0.04, 0.06, 0.1); rdLed.position.x += 0.07; }
       group.add(rd, rdLed);
-      world.doors[d.id] = { id: d.id, lv, cx: d.cx, cz: d.cz, kind: d.kind, slab, led: ledMat, open: false, locked: d.kind !== "d", k: 0, h: w[1], x: dcx, z: dcz };
+      world.doors[d.id] = { id: d.id, lv, cx: d.cx, cz: d.cz, kind: d.kind, slab, leaves, wallsLR, beacon, led: ledMat, open: false, locked: d.kind !== "d", k: 0, v: 0, shake: 0, rattle: 0, h: dh, x: dcx, z: dcz };
     }
 
     // --- dolap / sandıklar
@@ -573,6 +594,16 @@ export function buildWorld(scene, map) {
   world.grid = (lv) => world.grids[lv];
 
   // ---- kapılar
+  world.rattleNear = (lv, x, z) => {
+    let best = null, bd = 12;
+    for (const d of Object.values(world.doors)) {
+      if (d.lv !== lv || d.open) continue;
+      const dd = Math.hypot(d.x - x, d.z - z);
+      if (dd < bd) { bd = dd; best = d; }
+    }
+    if (best) { best.rattle = 1; return best; }
+    return null;
+  };
   world.setDoor = (id, open, locked) => {
     const d = world.doors[id];
     if (!d) return;
@@ -641,9 +672,26 @@ export function buildWorld(scene, map) {
   world.tick = (dt, time) => {
     for (const d of Object.values(world.doors)) {
       const target = d.open ? 1 : 0;
-      d.k += (target - d.k) * Math.min(1, dt * 5);
-      if (Math.abs(target - d.k) < 0.01) d.k = target;
-      d.slab.position.y = d.k * d.h;
+      // sabit hızlı, kalkış-duruşlu mekanik hareket + hafif takılma
+      const dir = Math.sign(target - d.k);
+      if (dir !== 0) {
+        const prev = d.k;
+        const sp = d.open ? 1.05 : 1.7;
+        d.k += dir * dt * sp * (0.55 + 0.45 * Math.min(1, Math.min(d.k, 1 - d.k) * 8 + 0.35));
+        if ((target - d.k) * dir <= 0) d.k = target;
+        if (d.open && prev < 0.3 && d.k >= 0.3) d.shake = 0.5;
+        if (!d.open && prev > 0.15 && d.k <= 0.15) d.shake = 0.8;   // kapanırken sert çarpma
+        if (d.k === target && !d.open) d.shake = 1;
+        d.beacon.material.emissiveIntensity = 1.8 * (0.5 + 0.5 * Math.sin(time * 22));
+      } else {
+        d.beacon.material.emissiveIntensity = 0;
+      }
+      d.shake = Math.max(0, d.shake - dt * 3);
+      d.rattle = Math.max(0, d.rattle - dt * 2.2);
+      const off = d.k * (cs / 2 - 0.05);
+      const jit = (d.shake * 0.02 + (dir !== 0 ? 0.004 : 0)) * Math.sin(time * 70) + d.rattle * 0.045 * Math.sin(time * 55);
+      d.leaves[0].position.set(...(d.wallsLR ? [-off + jit, 0, 0] : [0, 0, -off + jit]));
+      d.leaves[1].position.set(...(d.wallsLR ? [off + jit * 0.7, 0, 0] : [0, 0, off + jit * 0.7]));
       d.slab.visible = d.k < 0.99;
     }
     for (const c of Object.values(world.conts)) {
@@ -656,6 +704,7 @@ export function buildWorld(scene, map) {
       it.obj.rotation.y += dt * 1.2;
       it.obj.position.y = 0.38 + Math.sin(time * 2 + it.phase) * 0.05;
     }
+    for (const tk of Object.values(world.tasks)) if (tk.tick && tk.lv === world.currentLv) tk.tick(dt, time);
     if (time - camT > 0.12) { camT = time; paintCam(time); }
     const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);   // alarm ışıkları
     beaconMat.emissiveIntensity = 0.25 + 2.2 * pulse;
@@ -780,28 +829,110 @@ function buildTask(tk, M) {
   };
 
   if (tk.key === "generator") {
-    bx(3.4, 0.25, 3.4, dark, 0, 0.125, 0);
-    bx(3.0, 2.2, 3.0, metal, 0, 1.35, 0);
-    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) bx(0.06, 1.7, 0.3, M.steelMat, sx * 1.55, 1.35, -1.1 + i * 0.44);   // soğutma kanatçıkları
-    cy(0.5, 2.6, M.steelMat, 0, 2.75, 0.4, Math.PI / 2);                // yakıt tankı
-    cy(0.5, 2.6, M.steelMat, 0, 2.75, -0.5, Math.PI / 2);
-    for (const x of [-1.0, 1.0]) bx(0.12, 0.4, 1.8, dark, x, 2.55, -0.05);
-    cy(0.22, 1.6, dark, 1.0, 3.5, 1.0);                                 // egzoz
-    cy(0.28, 0.12, M.steelMat, 1.0, 4.3, 1.0);
-    bx(3.02, 0.3, 3.02, M.hazMat, 0, 0.45, 0);                          // tehlike bandı
+    // dizel jeneratör: kızak şasi, motor kasası, radyatör + dönen fan, alternatör, yakıt tankı, egzoz, kontrol dolabı
+    const paint = new THREE.MeshStandardMaterial({ color: 0x3f5560, roughness: 0.55, metalness: 0.6 });
+    const paintDirty = new THREE.MeshStandardMaterial({ color: 0x2b3a42, roughness: 0.8, metalness: 0.5 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.95 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xa58a3a, roughness: 0.35, metalness: 0.9 });
+    // şasi: iki I-kiriş + enine kirişler + lastik takozlar
+    for (const sx of [-1, 1]) bx(0.3, 0.3, 3.4, dark, sx * 1.45, 0.2, 0);
+    for (let i = 0; i < 5; i++) bx(3.0, 0.14, 0.24, dark, 0, 0.1, -1.4 + i * 0.7);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(0.4, 0.08, 0.4, rubber, sx * 1.45, 0.04, sz * 1.4);
+    // motor kasası: panel + havalandırma
+    bx(2.9, 1.55, 2.4, paint, 0, 1.1, 0.1);
+    bx(3.0, 0.08, 2.5, paintDirty, 0, 1.92, 0.1);
+    for (let i = 0; i < 9; i++) for (const sz of [1, -1]) bx(2.2, 0.035, 0.03, dark, 0, 0.55 + i * 0.09, 0.1 + sz * 1.215);   // panjur
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(0.06, 0.06, 0.06, M.steelMat, sx * 1.3, 1.85, 0.1 + sz * 1.1);   // cıvata
+    // alternatör (+x tarafı): yuvarlak gövde, soğutma kanatları
+    cy(0.62, 1.1, paint, 1.55, 1.1, 0.0, Math.PI / 2);
+    for (let i = 0; i < 6; i++) cy(0.66, 0.04, dark, 1.2 + i * 0.16, 1.1, 0.0, Math.PI / 2);
+    cy(0.2, 0.2, M.steelMat, 1.86, 1.1, 0.0, Math.PI / 2);
+    // radyatör (-x tarafı): petek ve dönen fan
+    bx(0.25, 1.5, 2.2, dark, -1.55, 1.1, 0.1);
+    for (let i = 0; i < 14; i++) bx(0.04, 1.4, 0.03, M.steelMat, -1.69, 1.1, -0.95 + i * 0.15);
+    const fan = new THREE.Group();
+    fan.position.set(-1.78, 1.1, 0.1);
+    for (let i = 0; i < 6; i++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.78, 0.2), M.steelMat);
+      bl.position.set(0, 0.4 * Math.cos((i / 6) * Math.PI * 2 + 0.01), 0.4 * Math.sin((i / 6) * Math.PI * 2));
+      bl.rotation.x = (i / 6) * Math.PI * 2 + 0.35;
+      bl.position.y = 0; bl.position.z = 0;
+      const arm = new THREE.Group();
+      arm.rotation.x = (i / 6) * Math.PI * 2;
+      bl.position.y = 0.4;
+      bl.rotation.x = 0.35;
+      arm.add(bl);
+      fan.add(arm);
+    }
+    fan.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 10), brass));
+    fan.children[fan.children.length - 1].rotation.z = Math.PI / 2;
+    g.add(fan);
+    // fan koruması (halka ve çubuklar)
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.025, 6, 20), M.steelMat);
+    guard.position.set(-1.86, 1.1, 0.1);
+    guard.rotation.y = Math.PI / 2;
+    g.add(guard);
+    for (let i = 0; i < 6; i++) {
+      const rod = cy(0.012, 1.24, M.steelMat, -1.86, 1.1, 0.1);
+      rod.rotation.x = (i / 6) * Math.PI;
+    }
+    // yakıt tankı (üstte, kayışlı) + gösterge camı
+    cy(0.5, 2.4, paintDirty, 0, 2.5, -0.55, Math.PI / 2);
+    for (const x of [-0.8, 0.8]) bx(0.1, 0.12, 1.1, dark, x, 2.1, -0.55);
+    cy(0.04, 0.5, new THREE.MeshStandardMaterial({ color: 0xffb02e, emissive: 0x7a4a00, emissiveIntensity: 0.6 }), 1.2, 2.5, -0.55);
+    cy(0.1, 0.08, brass, -0.8, 3.02, -0.55);
+    // egzoz: boru, susturucu, yağ lekesi
+    cy(0.12, 1.0, dark, 0.9, 2.45, 0.7);
+    cy(0.26, 0.9, M.steelMat, 0.9, 3.35, 0.7);
+    cy(0.14, 0.7, dark, 0.9, 4.0, 0.7);
+    cy(0.17, 0.05, brass, 0.9, 4.37, 0.7);
+    // kontrol dolabı: yan kapak, göstergeler, kırmızı acil durdurma
+    bx(0.12, 1.0, 0.9, dark, 1.52, 1.15, 1.0);
+    for (let i = 0; i < 3; i++) {
+      const gg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 14), new THREE.MeshStandardMaterial({ color: 0xe8e4d2, roughness: 0.4 }));
+      gg.rotation.z = Math.PI / 2;
+      gg.position.set(1.6, 1.4, 0.75 + i * 0.25);
+      g.add(gg);
+      bx(0.02, 0.1, 0.012, new THREE.MeshStandardMaterial({ color: 0xaa1111 }), 1.63, 1.4, 0.75 + i * 0.25);
+    }
+    const eStop = cy(0.07, 0.06, new THREE.MeshStandardMaterial({ color: 0xd01818, emissive: 0x600000, emissiveIntensity: 0.6 }), 1.62, 1.0, 1.0, Math.PI / 2);
+    bx(0.05, 0.2, 0.4, M.hazMat, 1.6, 0.8, 1.0);
+    // yağ birikintisi ve damlama
+    const oil = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 0.05, metalness: 0.3 }));
+    oil.rotation.x = -Math.PI / 2;
+    oil.position.set(-0.3, 0.012, 1.9);
+    g.add(oil);
+    // ön ve arkada sigorta yuvaları: çerçeveli panel, her yuva çıplak sigorta soketi
     const slots = [];
     for (let i = 0; i < tk.n; i++) {
       const m = new THREE.MeshStandardMaterial({ color: 0x1a0c0c, emissive: 0xff2a1f, emissiveIntensity: 0.9 });
       slots.push(m);
-      for (const sz of [1, -1]) {
-        const s = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.1), m);
-        s.position.set(-0.7 + i * 0.7, 1.6, sz * 1.53);
+    }
+    for (const sz of [1, -1]) {
+      bx(0.7 + tk.n * 0.7, 0.9, 0.08, dark, 0, 1.55, sz * 1.31);
+      bx(0.5 + tk.n * 0.7, 0.04, 0.02, M.hazMat, 0, 2.03, sz * 1.36);
+      for (let i = 0; i < tk.n; i++) {
+        const sx = -0.35 * (tk.n - 1) + i * 0.7;
+        cy(0.17, 0.06, M.steelMat, sx, 1.55, sz * 1.38, 0, Math.PI / 2);
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 0.1), slots[i]);
+        s.position.set(sx, 1.55, sz * 1.41);
         g.add(s);
+        cy(0.035, 0.14, brass, sx, 1.55, sz * 1.46, 0, Math.PI / 2);
       }
     }
-    cable(0.6, 1.6, 1.6, 2.6); cable(-0.6, 1.6, -1.2, 2.8);
+    // kalın kablolar
+    cable(0.6, 1.6, 1.8, 2.6); cable(-0.6, 1.6, -1.3, 2.8); cable(1.0, 1.0, 2.0, 0.2);
+    let running = 0;
     out.update = (prog, count) => {
       slots.forEach((m, i) => { const on = i < count; m.emissive.setHex(on ? 0x39ff6a : 0xff2a1f); m.emissiveIntensity = on ? 1.5 : 0.9; });
+      running = tk.n ? count / tk.n : 0;
+    };
+    let fs = 0;
+    out.tick = (dt, time) => {
+      fs += (running * 20 - fs) * Math.min(1, dt * 1.5);   // fan yavaş yavaş hızlanır
+      fan.rotation.x += fs * dt;
+      const sh = running > 0 ? Math.sin(time * 48) * 0.004 * (0.4 + running) : 0;
+      g.position.y = sh;
     };
     return out;
   }

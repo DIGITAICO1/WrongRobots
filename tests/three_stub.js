@@ -22,6 +22,8 @@ export class CanvasTexture extends Base {}
 export class CircleGeometry extends Base {}
 export class Color extends Base {}
 export class CylinderGeometry extends Base {}
+export class ConeGeometry extends Base {}
+export class CapsuleGeometry extends Base {}
 export class DirectionalLight extends Base {}
 export class FogExp2 extends Base {}
 export class Group extends Base {}
