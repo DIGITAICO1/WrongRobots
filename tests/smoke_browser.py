@@ -126,7 +126,7 @@ async def main():
         await asyncio.sleep(0.3)
         await A.keyboard.press("Digit2"); await asyncio.sleep(0.3)
         ok("slot 2 selected", await A.evaluate("window.__wr.G.sel") == 1 and pa.sel == 1)
-        await A.mouse.wheel(0, 100); await asyncio.sleep(0.3)
+        await A.mouse.move(640, 360); await A.mouse.wheel(0, 100); await asyncio.sleep(1.0)
         ok("wheel cycles to slot 3", pa.sel == 2, pa.sel)
         await A.keyboard.press("Digit1"); await asyncio.sleep(0.3)
         await A.keyboard.press("KeyQ"); await asyncio.sleep(0.4)

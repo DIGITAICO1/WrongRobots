@@ -71,7 +71,10 @@ def test_sanitizers():
     assert clean_name(123, "yedek") == "yedek"
     assert len(clean_name("a" * 100, "x")) == 14
     pf = clean_profile({"suit": 99, "visor": 3, "helmet": "x", "pack": -1, "patch": True})
-    assert pf == {"suit": 0, "visor": 3, "helmet": 0, "pack": 0, "patch": 0}
+    from game.entities import PROFILE_LIMITS
+    assert pf == {**{k: 0 for k in PROFILE_LIMITS}, "visor": 3}
+    assert clean_profile({"skin": 7, "hair": 10, "eyes": 4}, pf)["skin"] == 7
+    assert clean_profile({"skin": 7, "hair": 10, "eyes": 4}, pf)["hair"] == 0
 
 
 # ---------------------------------------------------------------- oda akışı

@@ -6,7 +6,7 @@ import { runIntro, initChrome, makeBackdrop, goFullscreen } from "./fx.js";
 import { CS, EYE, WALK, SPRINT, PLAYER_R, GRAVITY, JUMP_V, clamp, lerp, lerpAngle } from "./shared.js";
 import {
   createAvatar, createGun, animateAvatar, makeNameTag, createRobot, animateRobot, robotHit, robotDeathPose, ROBOT_DEATH_LIFE, ROBOT_DEATH_IMPACT,
-  SUITS, VISORS, PATCHES, ITEM_NAMES, ITEM_ICON, ITEM_COLOR,
+  SUITS, VISORS, PATCHES, SKINS, HAIRC, PANTS, BOOTS, EYEC, PROFILE_COUNTS, ITEM_NAMES, ITEM_ICON, ITEM_COLOR,
 } from "./models.js";
 import { buildWorld } from "./world.js";
 import { t, tt, pick, setLang, lang, hasLang, applyStatic } from "./i18n.js";
@@ -102,9 +102,7 @@ function applyLang(code) {
 function refreshTexts() {
   applyStatic();
   renderIntro();
-  buildOptions("op-helmet", tt("helmets"), "helmet");
-  buildOptions("op-pack", tt("packs"), "pack");
-  markSelected();
+  if (cust.built) renderCustUI();
   renderRooms(S.rooms);
   if (S.room) renderLobby();
   $("ul-en").classList.toggle("sel", lang() === "en");
@@ -123,91 +121,134 @@ function setLocalLang(code) {
 
 // ------------------------------------------------------------------ karakter özelleştirme
 const customize = { renderer: null, scene: null, camera: null, avatar: null, raf: 0 };
+const cust = { built: false, open: false, renderer: null, scene: null, camera: null, avatar: null, raf: 0, rot: 0.5, tab: "body", last: 0, dragAt: 0, zoom: 1, cam: null, look: null, sel: new Map() };
+const RANDOM_KEYS = ["suit", "visor", "skin", "hair", "hcol", "eyes", "outfit", "pants", "boots", "helmet", "pack", "patch"];
+const SETS = {   // kategori sekmeleri: renk kutuları (sw) ya da yazılı seçenekler (opt)
+  body: [{ k: "skin", sw: SKINS }, { k: "eyes", sw: EYEC }, { k: "face", names: "faces" }],
+  hair: [{ k: "hair", names: "hairs" }, { k: "hcol", sw: HAIRC }, { k: "beard", names: "beards" }],
+  outfit: [{ k: "outfit", names: "outfits" }, { k: "suit", sw: SUITS }, { k: "pants", sw: PANTS }, { k: "boots", sw: BOOTS }, { k: "gloves", names: "gloveNames" }, { k: "patch", sw: PATCHES }],
+  head: [{ k: "helmet", names: "helmets" }, { k: "mask", names: "masks" }, { k: "glasses", names: "eyewear" }, { k: "visor", sw: VISORS }],
+  gear: [{ k: "pack", names: "packs" }],
+};
+const FACE_TABS = new Set(["body", "hair", "head"]);
 
 function loadProfile() {
   const saved = store("wr_profile") || {};
   const rnd = (n) => Math.floor(Math.random() * n);
-  return {
-    suit: Number.isInteger(saved.suit) ? saved.suit : rnd(SUITS.length),
-    visor: Number.isInteger(saved.visor) ? saved.visor : rnd(VISORS.length),
-    helmet: Number.isInteger(saved.helmet) ? saved.helmet : 0,
-    pack: Number.isInteger(saved.pack) ? saved.pack : 0,
-    patch: Number.isInteger(saved.patch) ? saved.patch : 0,
-  };
-}
-
-function buildSwatches(id, colors, key) {
-  const box = $(id);
-  box.textContent = "";
-  colors.forEach((c, i) => {
-    const b = el("button", "sw");
-    b.type = "button";
-    b.style.background = hex(c);
-    b.setAttribute("aria-label", `${key} ${i + 1}`);
-    b.addEventListener("click", () => { S.profile[key] = i; onProfileChange(); });
-    box.appendChild(b);
-  });
-}
-
-function buildOptions(id, names, key) {
-  const box = $(id);
-  box.textContent = "";
-  names.forEach((n, i) => {
-    const b = el("button", "opt", n);
-    b.type = "button";
-    b.addEventListener("click", () => { S.profile[key] = i; onProfileChange(); });
-    box.appendChild(b);
-  });
-}
-
-function markSelected() {
-  const mark = (id, key) => {
-    [...$(id).children].forEach((c, i) => c.classList.toggle("sel", i === S.profile[key]));
-  };
-  mark("sw-suit", "suit"); mark("sw-visor", "visor"); mark("sw-patch", "patch");
-  mark("op-helmet", "helmet"); mark("op-pack", "pack");
+  const pf = {};
+  for (const [k, n] of Object.entries(PROFILE_COUNTS)) {
+    const v = saved[k];
+    pf[k] = Number.isInteger(v) && v >= 0 && v < n ? v : RANDOM_KEYS.includes(k) ? rnd(n) : 0;
+  }
+  return pf;
 }
 
 function onProfileChange() {
   store("wr_profile", S.profile);
-  markSelected();
+  markCust();
   rebuildPreview();
   if (S.room && S.room.state === "lobby") net.send({ t: "profile", pf: S.profile, name: S.name });
 }
 
+function markCust() {
+  for (const [key, list] of cust.sel) list.forEach((b, i) => b.classList.toggle("sel", i === S.profile[key]));
+}
+
+function renderCustUI() {
+  const tabs = $("cust-tabs");
+  tabs.textContent = "";
+  for (const id of Object.keys(SETS)) {
+    const b = el("button", cust.tab === id ? "sel" : "", t("cust.t_" + id));
+    b.type = "button";
+    b.addEventListener("click", () => { cust.tab = id; renderCustUI(); });
+    tabs.appendChild(b);
+  }
+  const body = $("cust-body");
+  body.textContent = "";
+  cust.sel = new Map();
+  for (const g of SETS[cust.tab]) {
+    const box = el("div", "cgroup");
+    box.appendChild(el("h4", "", t("cust.g_" + g.k)));
+    const grid = el("div", "cgrid");
+    const list = [];
+    const n = g.sw ? g.sw.length : tt(g.names).length;
+    for (let i = 0; i < n; i++) {
+      let b;
+      if (g.sw) {
+        b = el("button", "sw");
+        b.style.background = hex(g.sw[i]);
+        b.setAttribute("aria-label", `${g.k} ${i + 1}`);
+      } else b = el("button", "opt", tt(g.names)[i]);
+      b.type = "button";
+      b.addEventListener("click", () => { S.profile[g.k] = i; onProfileChange(); });
+      grid.appendChild(b);
+      list.push(b);
+    }
+    cust.sel.set(g.k, list);
+    box.appendChild(grid);
+    body.appendChild(box);
+  }
+  markCust();
+  cust.built = true;
+}
+
+function makeStage(canvas, fov, camPos, look) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const w = canvas.clientWidth || 280, h = canvas.clientHeight || 340;
+  r.setSize(w, h, false);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(fov, w / h, 0.1, 30);
+  cam.position.set(...camPos);
+  cam.lookAt(...look);
+  scene.add(new THREE.HemisphereLight(0xbfd2ff, 0x2a2018, 1.5));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  key.position.set(2, 3, 3);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xff6a3a, 1.6);
+  rim.position.set(-3, 2, -2);
+  scene.add(rim);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshStandardMaterial({ color: 0x20252a, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  return { renderer: r, scene, camera: cam };
+}
+
+function fitStage(st, canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    st.renderer.setSize(w, h, false);
+    st.camera.aspect = w / h;
+    st.camera.updateProjectionMatrix();
+  }
+}
+
 function initCustomize() {
-  buildSwatches("sw-suit", SUITS, "suit");
-  buildSwatches("sw-visor", VISORS, "visor");
-  buildSwatches("sw-patch", PATCHES, "patch");
-  buildOptions("op-helmet", tt("helmets"), "helmet");
-  buildOptions("op-pack", tt("packs"), "pack");
-  markSelected();
+  renderCustUI();
+  $("btn-personalize").addEventListener("click", openCust);
+  $("cust-done").addEventListener("click", closeCust);
+  $("cust-rand").addEventListener("click", () => {
+    for (const [k, n] of Object.entries(PROFILE_COUNTS)) S.profile[k] = Math.floor(Math.random() * n);
+    S.profile.gloves = Math.random() < 0.5 ? 0 : S.profile.gloves;
+    S.profile.mask = Math.random() < 0.7 ? 0 : S.profile.mask;
+    S.profile.glasses = Math.random() < 0.6 ? 0 : S.profile.glasses;
+    S.profile.beard = Math.random() < 0.55 ? 0 : S.profile.beard;
+    onProfileChange();
+  });
+  window.addEventListener("keydown", (e) => { if (cust.open && e.key === "Escape") closeCust(); });
   try {
-    const canvas = $("preview");
-    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.setSize(canvas.clientWidth || 280, canvas.clientHeight || 340, false);
-    const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(32, (canvas.clientWidth || 280) / (canvas.clientHeight || 340), 0.1, 30);
-    cam.position.set(0, 1.25, 4.3);
-    cam.lookAt(0, 1.0, 0);
-    scene.add(new THREE.HemisphereLight(0xbfd2ff, 0x2a2018, 1.5));
-    const key = new THREE.DirectionalLight(0xffffff, 2.4);
-    key.position.set(2, 3, 3);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xff6a3a, 1.6);
-    rim.position.set(-3, 2, -2);
-    scene.add(rim);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshStandardMaterial({ color: 0x20252a, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
-    Object.assign(customize, { renderer: r, scene, camera: cam });
+    const st = makeStage($("preview"), 32, [0, 1.25, 4.3], [0, 1.0, 0]);
+    Object.assign(customize, st);
     rebuildPreview();
     const loop = () => {
       customize.raf = requestAnimationFrame(loop);
-      if (S.screen === "game") return;
-      if (customize.avatar) customize.avatar.rotation.y += 0.012;
-      r.render(scene, cam);
+      if (S.screen === "game" || cust.open) return;
+      const now = performance.now() / 1000;
+      if (customize.avatar) { customize.avatar.rotation.y += 0.012; animateAvatar(customize.avatar, 0, now, 0, false); }
+      fitStage(customize, $("preview"));
+      customize.renderer.render(customize.scene, customize.camera);
     };
     loop();
   } catch (e) {
@@ -215,15 +256,79 @@ function initCustomize() {
   }
 }
 
+function openCust() {
+  $("cust").classList.remove("hidden");
+  cust.open = true;
+  try {
+    if (!cust.renderer) {
+      const st = makeStage($("cust-view"), 28, [0, 1.15, 4.8], [0, 0.95, 0]);
+      Object.assign(cust, st);
+      cust.cam = new THREE.Vector3(0, 1.15, 4.8);
+      cust.look = new THREE.Vector3(0, 0.95, 0);
+      const cv = $("cust-view");
+      let drag = null;
+      cv.addEventListener("pointerdown", (e) => { drag = e.clientX; cust.dragAt = performance.now(); cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener("pointermove", (e) => { if (drag !== null) { cust.rot += (e.clientX - drag) * 0.012; drag = e.clientX; cust.dragAt = performance.now(); } });
+      cv.addEventListener("pointerup", () => { drag = null; });
+      cv.addEventListener("wheel", (e) => { e.preventDefault(); cust.zoom = Math.max(0.55, Math.min(1.4, cust.zoom * (e.deltaY > 0 ? 1.07 : 0.93))); }, { passive: false });
+    }
+    rebuildPreview();
+    cust.last = performance.now() / 1000;
+    cancelAnimationFrame(cust.raf);
+    const loop = () => {
+      if (!cust.open) return;
+      cust.raf = requestAnimationFrame(loop);
+      const now = performance.now() / 1000;
+      const dt = Math.min(0.05, now - cust.last);
+      cust.last = now;
+      if (cust.avatar) {
+        const face = FACE_TABS.has(cust.tab);
+        if (performance.now() - cust.dragAt > 2500) {
+          const target = cust.tab === "gear" ? Math.PI : cust.tab === "outfit" ? cust.rot : face ? 0.35 : cust.rot + 0.4 * dt;
+          const d = Math.atan2(Math.sin(target - cust.rot), Math.cos(target - cust.rot));
+          cust.rot += d * Math.min(1, dt * (cust.tab === "outfit" ? 0 : 1.6));
+          if (cust.tab === "outfit") cust.rot += 0.35 * dt;
+        }
+        cust.avatar.rotation.y = cust.rot;
+        animateAvatar(cust.avatar, 0, now, 0, false);
+      }
+      const face = FACE_TABS.has(cust.tab);
+      const tp = face ? [0, 1.72, 1.9 * cust.zoom] : [0, 1.15, 4.8 * cust.zoom];
+      const tl = face ? [0, 1.68, 0] : [0, 0.95, 0];
+      const k = Math.min(1, dt * 4);
+      cust.cam.x += (tp[0] - cust.cam.x) * k; cust.cam.y += (tp[1] - cust.cam.y) * k; cust.cam.z += (tp[2] - cust.cam.z) * k;
+      cust.look.x += (tl[0] - cust.look.x) * k; cust.look.y += (tl[1] - cust.look.y) * k; cust.look.z += (tl[2] - cust.look.z) * k;
+      cust.camera.position.set(cust.cam.x, cust.cam.y, cust.cam.z);
+      cust.camera.lookAt(cust.look.x, cust.look.y, cust.look.z);
+      fitStage(cust, $("cust-view"));
+      cust.renderer.render(cust.scene, cust.camera);
+    };
+    loop();
+  } catch (e) {
+    console.warn("Customizer failed", e);
+  }
+}
+
+function closeCust() {
+  cust.open = false;
+  cancelAnimationFrame(cust.raf);
+  $("cust").classList.add("hidden");
+}
+
 function rebuildPreview() {
-  if (!customize.scene) return;
-  if (customize.avatar) customize.scene.remove(customize.avatar);
-  const av = createAvatar(S.profile);
-  av.userData.fuse.visible = false;
-  animateAvatar(av, 0, 0, 0, false);
-  av.rotation.y = customize.avatar ? customize.avatar.rotation.y : 0.6;
-  customize.scene.add(av);
-  customize.avatar = av;
+  const build = (st, rot) => {
+    if (!st.scene) return null;
+    if (st.avatar) st.scene.remove(st.avatar);
+    const av = createAvatar(S.profile);
+    av.userData.fuse.visible = false;
+    animateAvatar(av, 0, 0, 0, false);
+    av.rotation.y = st.avatar ? st.avatar.rotation.y : rot;
+    st.scene.add(av);
+    st.avatar = av;
+    return av;
+  };
+  build(customize, 0.6);
+  if (cust.scene) build(cust, cust.rot);
 }
 
 // ------------------------------------------------------------------ menü ve lobi
@@ -617,7 +722,7 @@ class Game {
   selectSlot(i) {
     if (i === this.sel) return;
     this.sel = i;
-    this.selHold = 0.35;
+    this.selHold = 1.0;
     net.send({ t: "sel", i });
     snd.click();
     this.updateInv();

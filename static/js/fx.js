@@ -1,5 +1,7 @@
 // Ön yüz efektleri: açılış (boot) animasyonu, tam ekran, uygulama kurulumu, arka plan canlandırması.
+import * as THREE from "three";
 import { t, tt } from "./i18n.js";
+import { createRobot, animateRobot } from "./models.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -441,6 +443,62 @@ export function makeCinematic(cv) {
     c.fillRect(0, 0, W, H);
   }
 
+  // ---------------------------------------------------------------- oyundaki gerçek 3D robot (WebGL); başarısız olursa 2D çizime düşer
+  let R3 = null;   // null: denenmedi, false: kullanılamıyor
+  function r3init() {
+    const cvs = document.createElement("canvas");
+    const rn = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, alpha: true });
+    rn.setClearColor(0x000000, 0);
+    rn.setSize(W, H, false);
+    const sc = new THREE.Scene();
+    const cm = new THREE.PerspectiveCamera(55.6, W / H, 0.05, 60);   // 2B koridorla aynı odak uzaklığı (0.95·H)
+    const amb = new THREE.AmbientLight(0xaac0d8, 0.05);
+    const key = new THREE.DirectionalLight(0xcfe0ff, 0);
+    key.position.set(0.4, 2, 1.5);
+    const rim = new THREE.DirectionalLight(0xff3020, 0);
+    rim.position.set(0, 1, -1);
+    const rb = createRobot(0);
+    rb.rotation.y = Math.PI;                 // kameraya doğru bakar
+    sc.add(amb, key, rim, rb);
+    return { cvs, rn, sc, cm, amb, key, rim, rb, last: 0, off: null };
+  }
+  function r3draw(tm, z, lit, state, scareU) {
+    if (R3 === null) { try { R3 = r3init(); } catch (e) { R3 = false; } }
+    if (!R3) return false;
+    try {
+      const { rn, sc, cm, amb, key, rim, rb } = R3;
+      if (R3.w !== W || R3.h !== H) { rn.setSize(W, H, false); cm.aspect = W / H; cm.updateProjectionMatrix(); R3.w = W; R3.h = H; R3.off = null; }
+      const dt = Math.min(0.1, Math.max(0.001, tm - R3.last));
+      R3.last = tm;
+      amb.intensity = 0.04 + lit * 0.9;
+      key.intensity = lit * 2.4;
+      rim.intensity = scareU >= 0 ? 1.6 : 0;
+      if (scareU >= 0) {
+        // kameraya atlama: robot hızla yaklaşır, bakış kafaya kilitlenir
+        const e = easeOut(scareU / 0.28);
+        const zz = 2.1 - 1.15 * e;
+        rb.position.set(Math.sin(tm * 41) * 0.015 * e, 0, zz);
+        animateRobot(rb, 3, 0, tm, dt, 3, false);
+        const u = rb.userData;
+        if (u.head) u.head.rotation.z = Math.sin(tm * 47) * 0.14;
+        if (u.jaw) u.jaw.rotation.x = 0.9 + Math.abs(Math.sin(tm * 26)) * 0.5;
+        if (R3.off !== false) { cm.clearViewOffset(); R3.off = false; }
+        cm.position.set(0, 1.6, 0);
+        cm.lookAt(0, 1.6 + 0.4 * e, zz);
+      } else {
+        rb.position.set(0, 0, z);
+        animateRobot(rb, state, 0, tm, dt, 3, false);
+        if (R3.off !== true) { cm.setViewOffset(W, H, 0, 0.04 * H, W, H); R3.off = true; }
+        cm.position.set(0, 1.6, 0);
+        cm.lookAt(0, 1.6, 10);
+      }
+      rn.render(sc, cm);
+      c.drawImage(rn.domElement, 0, 0, W, H);
+      return true;
+    } catch (e) { R3 = false; return false; }
+  }
+  function disposeR3() { try { if (R3) { R3.rn.dispose(); R3.rn.forceContextLoss && R3.rn.forceContextLoss(); } } catch (e) { /* */ } R3 = false; }
+
   // ---------------------------------------------------------------- sahne: kamera görüntüsü
   const win = (rt, a, b) => rt >= a && rt < b;
 
@@ -566,8 +624,13 @@ export function makeCinematic(cv) {
       st.shake = 1.0 + (rt >= TL.crack ? 0.5 : 0);
       const cm = cam(t);
       const k = Math.min(1.5, 0.35 + easeOut(u / 0.4) * 1.15);
-      face(cm, k, t);
-      if (u > 0.3) hands(u - 0.3, t);
+      c.fillStyle = "#07090a";
+      c.fillRect(0, 0, W, H);
+      glow(W / 2, H * 0.45, H * 1.2, "255,30,20", 0.5);
+      if (!r3draw(t, 0, 1.0, 3, u)) {
+        face(cm, k, t);
+        if (u > 0.3) hands(u - 0.3, t);
+      }
       // kızıl flaş ve alarm
       c.fillStyle = `rgba(255,20,10,${0.2 + 0.12 * Math.sin(t * 50)})`;
       c.fillRect(0, 0, W, H);
@@ -592,7 +655,7 @@ export function makeCinematic(cv) {
     if (z > 0) {
       const lit = lightAt(z, pw);
       // karanlıkta bile yalnızca gözler seçilsin
-      robot(cm, z, lit, 0, t, rt > 3.6 ? 1 : 0);
+      if (!r3draw(t, z, lit, rt > 3.6 ? 1 : 0, -1)) robot(cm, z, lit, 0, t, rt > 3.6 ? 1 : 0);
     }
     // sakin sahnede hafif yeşilimsi kamera tonu
     c.save();
@@ -796,7 +859,7 @@ export function makeCinematic(cv) {
 
   resize();
   window.addEventListener("resize", resize);
-  return { draw, resize };
+  return { draw, resize, dispose: disposeR3 };
 }
 
 
@@ -850,6 +913,7 @@ export function runIntro({ snd }) {
       root.classList.add("out");
       setTimeout(() => {
         cancelAnimationFrame(raf);
+        if (cine && cine.dispose) cine.dispose();
         root.classList.add("hidden");
         resolve();
       }, 900);

@@ -112,6 +112,17 @@ export function createGun() {
 
 // ---------------------------------------------------------------- insan (oyuncu ve ceset için ortak gövde)
 // Yerel +z ön, y yukarı, ayaklar y=0. Eklemler: legL/legR (kalça), kneeL/kneeR, armL/armR (omuz), elbowL/elbowR.
+// Yerel +z ön, y yukarı, ayaklar y=0 (boy ~1.78 m). Eklemler: legL/legR (kalça), kneeL/kneeR, footL/footR (ayak bileği),
+// armL/armR (omuz), elbowL/elbowR, head, chest (bel üstü), hips (kalça grubu).
+export const SKINS = [0xf6d7c3, 0xefc2a0, 0xdba982, 0xc68863, 0xa86a47, 0x8a5233, 0x6a3b24, 0x452413];
+export const HAIRC = [0x0f0c0a, 0x2a1b12, 0x4d331f, 0x8a5a2b, 0xc79a52, 0xe3c987, 0xa83a1a, 0x777b7f, 0xdedede, 0x2f6fd0];
+export const PANTS = [0x2b2f36, 0x15171a, 0x7a6d52, 0x1f2c4a, 0x4b5232, 0x4a3426, 0x3d5a80, 0x8a8f95];
+export const BOOTS = [0x1a1d22, 0x3b2a1e, 0x4a4f3a, 0x7a1d1d, 0xb8b8b0];
+export const EYEC = [0x4a2f1a, 0x2e6fb0, 0x3f7a4a, 0x77828c, 0x8a6a2a];
+export const GLOVES = [0, 0x16181b, 0x9a7b4f, 0xe0b020];
+// seçenek sayıları (sunucudaki PROFILE_LIMITS ile aynı olmalı)
+export const PROFILE_COUNTS = { suit: 10, visor: 8, helmet: 8, pack: 6, patch: 8, skin: 8, hair: 10, hcol: 10, beard: 5, outfit: 4, pants: 8, boots: 5, gloves: 4, mask: 4, glasses: 4, eyes: 5, face: 4 };
+
 let humanMats = null;
 function HM() {
   if (humanMats) return humanMats;
@@ -119,325 +130,502 @@ function HM() {
     dark: std(0x1a1d22, { roughness: 0.9 }),
     rubber: std(0x0f1113, { roughness: 0.95 }),
     metal: std(0x7b838c, { roughness: 0.4, metalness: 0.7 }),
-    skin: std(0xcfa58a, { roughness: 0.75 }),
     strap: std(0x2b2f2a, { roughness: 0.9 }),
     refl: std(0xe3e8ec, { roughness: 0.4, emissive: 0x6c7074, emissiveIntensity: 0.55 }),
+    white: std(0xf0f0ea, { roughness: 0.5 }),
     lensGlass: new THREE.MeshStandardMaterial({ color: 0xaad8ff, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.4 }),
+    mouth: std(0x6a2f2c, { roughness: 0.6 }),
   };
   return humanMats;
 }
+const dome = (r, len, seg = 14) => {
+  const k = `d${r},${len},${seg}`;
+  if (!geos.has(k)) geos.set(k, new THREE.SphereGeometry(r, seg, 8, 0, Math.PI * 2, 0, len));
+  return geos.get(k);
+};
+const mixHex = (a, b, k) => {
+  const f = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
+  return (f(16) << 16) | (f(8) << 8) | f(0);
+};
 
 function buildHuman(P, o = {}) {
   const H = HM();
-  const suitC = o.suitCol != null ? o.suitCol : SUITS[(P.suit | 0) % SUITS.length];
-  const suit = std(suitC, { roughness: 0.82 });
-  const suit2 = std(dimHex(suitC, 0.72), { roughness: 0.9 });   // gölge/yıpranmış tonu
-  const visorC = VISORS[(P.visor | 0) % VISORS.length];
+  const pick = (k, n) => ((P[k] | 0) % n + n) % n;
+  const suitC = o.suitCol != null ? o.suitCol : SUITS[pick("suit", SUITS.length)];
+  const outfit = pick("outfit", 4);
+  const pantsC = outfit === 0 ? suitC : PANTS[pick("pants", PANTS.length)];
+  let skinC = SKINS[pick("skin", SKINS.length)];
+  if (o.dead) skinC = mixHex(skinC, 0x8a9088, 0.38);
+  const hairC = HAIRC[pick("hcol", HAIRC.length)];
+  const hairStyle = pick("hair", 10);
+  const beard = pick("beard", 5);
+  const mask = pick("mask", 4);
+  const glasses = pick("glasses", 4);
+  const head_ = pick("helmet", 8);
+  const gloveC = GLOVES[pick("gloves", 4)];
+  const bootC = BOOTS[pick("boots", BOOTS.length)];
+  const eyeC = EYEC[pick("eyes", EYEC.length)];
+  const faceV = pick("face", 4);
+  const visorC = VISORS[pick("visor", VISORS.length)];
+  const patchC = PATCHES[pick("patch", PATCHES.length)];
+
+  const skin = std(skinC, { roughness: 0.62 });
+  const skinD = std(mixHex(skinC, 0x3a1008, 0.28), { roughness: 0.7 });
+  const top = std(suitC, { roughness: outfit === 3 ? 0.95 : 0.82 });
+  const topD = std(dimHex(suitC, 0.7), { roughness: 0.9 });
+  const pants = std(pantsC, { roughness: 0.88 });
+  const pantsD = std(dimHex(pantsC, 0.72), { roughness: 0.92 });
+  const boot = std(bootC, { roughness: 0.7 });
+  const bootD = std(dimHex(bootC, 0.6), { roughness: 0.8 });
+  const hairM = std(hairC, { roughness: 0.55 });
+  const glove = gloveC ? std(gloveC, { roughness: 0.75 }) : null;
+  const handM = glove || skin;
   const visor = glow(visorC, o.dead ? 0.08 : 0.9);
-  const patchC = PATCHES[(P.patch | 0) % PATCHES.length];
   const patch = glow(patchC, 0.35);
+  const dark = H.dark, metal = H.metal, strap = H.strap;
   const g = new THREE.Group();
   g.rotation.order = "YXZ";
-  const u = { suit, suit2 };
-  const dark = H.dark, metal = H.metal;
+  const u = { suit: top, suit2: topD };
+  const add = (parent, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
+    const m = mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (sx !== 1 || sy !== 1 || sz !== 1) m.scale.set(sx, sy, sz);
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+    parent.add(m);
+    return m;
+  };
 
-  // ---- bacaklar: uyluk, diz pedi, baldır, bot
-  const mkLeg = (x) => {
-    const hip = pivot(x, 0.93, 0);
-    const thigh = mesh(cyl2(0.092, 0.07, 0.46, 10), suit);
-    thigh.position.y = -0.23;
-    const pocket = mesh(box(0.03, 0.12, 0.1), suit2);
-    pocket.position.set(x < 0 ? -0.085 : 0.085, -0.2, 0.02);
+  // =============== kalça grubu: pelvis + bacaklar
+  const hips = pivot(0, 0.95, 0);
+  u.hips = hips;
+  add(hips, sph(0.16, 14, 10), pants, 0, 0.03, 0, 1.0, 0.8, 0.74);
+  add(hips, sph(0.15, 12, 8), pantsD, 0, -0.06, -0.02, 1.0, 0.7, 0.8);   // kalça/popo hacmi
+  const mkLeg = (sx) => {
+    const hip = pivot(sx * 0.088, 0, 0);
+    add(hip, sph(0.092, 10, 8), pants, 0, 0, 0, 1, 1.1, 1);
+    add(hip, cyl2(0.088, 0.066, 0.45, 12), pants, 0, -0.235, 0);
+    if (outfit !== 0) add(hip, box(0.035, 0.13, 0.11), pantsD, sx * 0.085, -0.2, 0.0);      // kargo cep
     const knee = pivot(0, -0.46, 0);
-    const kneeJ = mesh(sph(0.07, 10, 8), suit2);
-    const shin = mesh(cyl2(0.07, 0.052, 0.43, 10), suit);
-    shin.position.y = -0.22;
-    const pad = mesh(box(0.1, 0.12, 0.05), dark);
-    pad.position.set(0, 0.0, 0.065);
-    const boot = mesh(box(0.115, 0.11, 0.29), dark);
-    boot.position.set(0, -0.46, 0.04);
-    const shaft = mesh(cyl2(0.062, 0.058, 0.14, 10), dark);
-    shaft.position.set(0, -0.4, 0);
-    const sole = mesh(box(0.125, 0.03, 0.31), H.rubber);
-    sole.position.set(0, -0.505, 0.045);
-    hip.add(thigh, pocket, knee);
-    knee.add(kneeJ, shin, pad, boot, shaft, sole);
-    return [hip, knee];
+    add(knee, sph(0.066, 10, 8), pantsD, 0, 0, 0.004, 1, 1, 1.05);
+    add(knee, cyl2(0.066, 0.05, 0.38, 12), pants, 0, -0.2, 0);
+    add(knee, sph(0.06, 10, 8), pants, 0, -0.12, -0.022, 1, 1.5, 1);                          // baldır
+    const ankle = pivot(0, -0.4, 0);
+    knee.add(ankle);
+    add(ankle, cyl2(0.058, 0.052, 0.17, 12), boot, 0, 0.03, 0);                                // bot konçu
+    add(ankle, box(0.096, 0.07, 0.17), boot, 0, -0.045, 0.045);
+    add(ankle, sph(0.05, 10, 8), boot, 0, -0.05, 0.135, 1, 0.78, 1.1);                          // burun
+    add(ankle, box(0.1, 0.028, 0.27), H.rubber, 0, -0.078, 0.055);
+    add(ankle, box(0.1, 0.034, 0.06), H.rubber, 0, -0.07, -0.05);
+    add(ankle, box(0.105, 0.03, 0.02), bootD, 0, 0.1, 0.04, 1, 1, 1, 0.3, 0, 0);               // dil
+    if (outfit === 0) add(knee, cyl2(0.068, 0.062, 0.045, 12), H.refl, 0, -0.27, 0);
+    hip.add(knee);
+    hips.add(hip);
+    return [hip, knee, ankle];
   };
-  [u.legL, u.kneeL] = mkLeg(-0.105);
-  [u.legR, u.kneeR] = mkLeg(0.105);
-  g.add(u.legL, u.legR);
+  [u.legL, u.kneeL, u.footL] = mkLeg(-1);
+  [u.legR, u.kneeR, u.footR] = mkLeg(1);
+  g.add(hips);
 
-  // ---- gövde
-  const pelvis = mesh(cyl2(0.17, 0.155, 0.2, 12), suit2);
-  pelvis.scale.z = 0.72;
-  pelvis.position.y = 0.97;
-  const belt = mesh(cyl2(0.178, 0.178, 0.07, 12), H.strap);
-  belt.scale.z = 0.76;
-  belt.position.y = 1.07;
-  const buckle = mesh(box(0.07, 0.05, 0.02), metal);
-  buckle.position.set(0, 1.07, 0.14);
-  const torso = mesh(cyl2(0.215, 0.175, 0.44, 12), suit);
-  torso.scale.z = 0.66;
-  torso.position.y = 1.33;
-  const stripe = mesh(cyl2(0.206, 0.2, 0.045, 12), H.refl);
-  stripe.scale.z = 0.67;
-  stripe.position.y = 1.22;
-  const stripe2 = mesh(cyl2(0.212, 0.206, 0.045, 12), H.refl);
-  stripe2.scale.z = 0.67;
-  stripe2.position.y = 1.32;
-  g.add(pelvis, belt, buckle, torso, stripe, stripe2);
-  // yan kemer çantaları
-  for (const sx of [-1, 1]) {
-    const pch = mesh(box(0.06, 0.1, 0.1), H.strap);
-    pch.position.set(sx * 0.17, 1.03, 0.06);
-    g.add(pch);
+  // =============== üst gövde grubu (bel eklemi)
+  const chest = pivot(0, 1.02, 0);
+  u.chest = chest;
+  g.add(chest);
+  // karın, göğüs, omuz çizgisi, boyun
+  add(chest, cyl2(0.15, 0.142, 0.18, 14), top, 0, 0.0, 0, 1, 1, 0.68);
+  const ch = add(chest, cyl2(0.188, 0.152, 0.4, 16), top, 0, 0.27, 0, 1, 1, 0.64);
+  add(chest, sph(0.12, 12, 8), top, -0.085, 0.36, 0.045, 1, 0.82, 0.62);                         // göğüs kasları
+  add(chest, sph(0.12, 12, 8), top, 0.085, 0.36, 0.045, 1, 0.82, 0.62);
+  add(chest, sph(0.19, 14, 8), top, 0, 0.47, -0.005, 1.0, 0.28, 0.58);                           // trapez/omuz eğimi
+  add(chest, cyl2(0.056, 0.064, 0.12, 10), skin, 0, 0.58, 0.004);                                // boyun
+  add(chest, sph(0.052, 8, 6), skin, 0, 0.55, 0.03, 1, 0.9, 0.7);
+  // yaka
+  if (outfit === 0 || outfit === 1) {
+    add(chest, cyl2(0.092, 0.11, 0.05, 14), topD, 0, 0.545, -0.005, 1, 1, 0.92);
+    add(chest, box(0.06, 0.05, 0.035), topD, -0.05, 0.535, 0.075, 1, 1, 1, 0.3, 0, 0.5);
+    add(chest, box(0.06, 0.05, 0.035), topD, 0.05, 0.535, 0.075, 1, 1, 1, 0.3, 0, -0.5);
   }
-  // göğüs askısı: çapraz iki şerit, göğüs cebi, telsiz
-  for (const sx of [-1, 1]) {
-    const st = mesh(box(0.045, 0.5, 0.012), H.strap);
-    st.position.set(sx * 0.09, 1.36, 0.145);
-    st.rotation.z = sx * 0.12;
-    g.add(st);
-  }
-  const chestPocket = mesh(box(0.11, 0.1, 0.03), suit2);
-  chestPocket.position.set(-0.11, 1.42, 0.14);
-  const badgeM = mesh(box(0.065, 0.04, 0.008), patch);
-  badgeM.position.set(0.11, 1.45, 0.15);
-  const radio = mesh(box(0.05, 0.09, 0.04), dark);
-  radio.position.set(0.16, 1.5, 0.1);
-  const radioAnt = mesh(cyl(0.005, 0.12, 5), dark);
-  radioAnt.position.set(0.17, 1.6, 0.1);
-  const radioLed = mesh(sph(0.007, 6, 4), glow(0x6aff7a, 1.6));
-  radioLed.position.set(0.16, 1.55, 0.125);
-  g.add(chestPocket, badgeM, radio, radioAnt, radioLed);
-  // boyun
-  const neck = mesh(cyl2(0.055, 0.065, 0.12, 8), H.skin);
-  neck.position.y = 1.6;
-  const collar = mesh(cyl2(0.1, 0.13, 0.07, 10), suit2);
-  collar.position.y = 1.56;
-  g.add(neck, collar);
+  // bel kemeri
+  add(chest, cyl2(0.152, 0.152, 0.055, 14), strap, 0, -0.07, 0, 1, 1, 0.7);
+  add(chest, box(0.055, 0.04, 0.02), metal, 0, -0.07, 0.108);
+  for (const sx of [-1, 1]) add(chest, box(0.05, 0.09, 0.08), strap, sx * 0.14, -0.1, 0.03);   // kemer çantaları
 
-  // ---- kollar: omuz, üst kol, dirsek, ön kol, eldiven
-  const mkArm = (x, left) => {
-    const sh = pivot(x, 1.52, 0);
-    const shoulderPad = mesh(sph(0.095, 10, 8), suit);
-    shoulderPad.scale.set(1, 0.85, 1.05);
-    const upper = mesh(cyl2(0.062, 0.05, 0.3, 10), suit);
-    upper.position.y = -0.17;
-    const el = pivot(0, -0.33, 0);
-    const elJ = mesh(sph(0.052, 8, 6), suit2);
-    const fore = mesh(cyl2(0.05, 0.042, 0.27, 10), suit);
-    fore.position.y = -0.14;
-    const cuff = mesh(cyl2(0.052, 0.052, 0.04, 10), H.strap);
-    cuff.position.y = -0.27;
-    const glove = mesh(box(0.075, 0.09, 0.05), H.rubber);
-    glove.position.set(0, -0.33, 0);
-    const thumb = mesh(box(0.02, 0.05, 0.03), H.rubber);
-    thumb.position.set(left ? 0.04 : -0.04, -0.31, 0.015);
-    sh.add(shoulderPad, upper, el);
-    el.add(elJ, fore, cuff, glove, thumb);
-    return [sh, el];
+  // kıyafet tipine özgü detaylar
+  if (outfit === 0) {
+    // tulum: yansıtıcı şeritler, göğüs cebi, fermuar
+    add(chest, cyl2(0.176, 0.173, 0.04, 16), H.refl, 0, 0.18, 0, 1, 1, 0.645);
+    add(chest, cyl2(0.186, 0.18, 0.04, 16), H.refl, 0, 0.28, 0, 1, 1, 0.645);
+    add(chest, box(0.1, 0.095, 0.025), topD, -0.095, 0.36, 0.108);
+    add(chest, box(0.012, 0.36, 0.01), dark, 0, 0.26, 0.122);
+    add(chest, box(0.065, 0.04, 0.008), patch, 0.095, 0.4, 0.112);
+  } else if (outfit === 1) {
+    // ceket: belde bant, cepler, fermuar
+    add(chest, cyl2(0.158, 0.162, 0.07, 16), topD, 0, -0.035, 0, 1, 1, 0.7);
+    add(chest, box(0.012, 0.42, 0.012), dark, 0, 0.22, 0.123);
+    add(chest, box(0.08, 0.07, 0.03), topD, -0.095, 0.03, 0.098, 1, 1, 1, -0.1, 0, 0);
+    add(chest, box(0.08, 0.07, 0.03), topD, 0.095, 0.03, 0.098, 1, 1, 1, -0.1, 0, 0);
+    add(chest, box(0.065, 0.04, 0.008), patch, 0.095, 0.4, 0.112);
+  } else if (outfit === 2) {
+    // taktik yelek: plakalar, şarjör ceplerinin sıraları, omuz askıları
+    const vest = std(0x2a2e2b, { roughness: 0.9 });
+    add(chest, cyl2(0.196, 0.162, 0.34, 16), vest, 0, 0.27, 0.0, 1.0, 1, 0.68);
+    add(chest, box(0.2, 0.22, 0.04), std(0x1d201f, { roughness: 0.7 }), 0, 0.31, 0.118);
+    for (let i = 0; i < 3; i++) add(chest, box(0.052, 0.08, 0.04), strap, -0.07 + i * 0.07, 0.14, 0.12);
+    for (const sx of [-1, 1]) add(chest, box(0.06, 0.05, 0.22), vest, sx * 0.1, 0.5, 0.0);
+    const radio = mesh(box(0.05, 0.1, 0.04), dark);
+    radio.position.set(0.16, 0.42, 0.06);
+    chest.add(radio);
+    add(chest, cyl(0.005, 0.13, 5), dark, 0.165, 0.53, 0.06);
+    add(chest, sph(0.008, 6, 4), glow(0x6aff7a, 1.6), 0.158, 0.46, 0.082);
+    add(chest, box(0.065, 0.04, 0.008), patch, -0.09, 0.4, 0.14);
+  } else {
+    // kapüşonlu: kanguru cep, bağcıklar, sırtta toplanmış kapüşon
+    add(chest, box(0.24, 0.1, 0.05), topD, 0, 0.06, 0.1, 1, 1, 1, -0.1, 0, 0);
+    add(chest, cyl(0.006, 0.12, 5), H.white, -0.035, 0.38, 0.125);
+    add(chest, cyl(0.006, 0.12, 5), H.white, 0.035, 0.38, 0.125);
+    add(chest, cyl2(0.1, 0.12, 0.09, 14), top, 0, 0.55, -0.05, 1, 1, 0.9);
+    add(chest, sph(0.105, 12, 8), top, 0, 0.55, -0.09, 1, 0.8, 0.9);                              // toplanmış kapüşon
+    add(chest, box(0.065, 0.04, 0.008), patch, 0.095, 0.4, 0.115);
+  }
+
+  // ---- kollar
+  const shortSleeve = outfit === 2;
+  const mkArm = (sx, left) => {
+    const sh = pivot(sx * 0.208, 0.5, 0);
+    add(sh, sph(0.07, 12, 8), top, 0, 0, 0, 1, 0.92, 1.0);                                        // deltoid
+    add(sh, cyl2(0.056, 0.047, 0.3, 12), shortSleeve ? skin : top, 0, -0.165, 0);
+    if (shortSleeve) add(sh, cyl2(0.06, 0.058, 0.14, 12), top, 0, -0.07, 0);
+    const el = pivot(0, -0.32, 0);
+    add(el, sph(0.047, 10, 8), shortSleeve ? skin : topD, 0, 0, 0);
+    add(el, cyl2(0.047, 0.036, 0.26, 12), shortSleeve ? skin : top, 0, -0.14, 0);
+    add(el, sph(0.045, 10, 8), shortSleeve ? skin : top, 0, -0.06, -0.006, 1, 1.4, 1);            // ön kol kası
+    if (!shortSleeve) add(el, cyl2(0.04, 0.04, 0.035, 12), outfit === 0 ? H.refl : topD, 0, -0.26, 0);    // manşet
+    // el: avuç, dört parmak (kıvrık), başparmak
+    const hand = pivot(0, -0.285, 0);
+    add(hand, box(0.075, 0.085, 0.034), handM, 0, -0.03, 0);
+    add(hand, box(0.07, 0.06, 0.03), handM, 0, -0.095, 0.014, 1, 1, 1, -0.5, 0, 0);
+    add(hand, box(0.02, 0.06, 0.024), handM, sx * 0.045, -0.04, 0.012, 1, 1, 1, -0.4, 0, sx * 0.35);
+    add(hand, box(0.076, 0.012, 0.036), glove ? strap : skin, 0, 0.012, 0);
+    el.add(hand);
+    sh.add(el);
+    return [sh, el, hand];
   };
-  [u.armL, u.elbowL] = mkArm(-0.265, true);
-  [u.armR, u.elbowR] = mkArm(0.265, false);
-  const band = mesh(cyl2(0.066, 0.063, 0.08, 10), patch);
-  band.position.y = -0.1;
-  u.armL.add(band);
-  g.add(u.armL, u.armR);
+  [u.armL, u.elbowL, u.handL] = mkArm(-1, true);
+  [u.armR, u.elbowR, u.handR] = mkArm(1, false);
+  add(u.armL, cyl2(0.058, 0.055, 0.07, 12), patch, 0, -0.1, 0);                                    // kol bandı
+  chest.add(u.armL, u.armR);
 
-  // ---- silah: sağ elde
+  // ---- silah (sağ elde)
   if (!o.noGun) {
     const gun = createGun();
-    gun.rotation.set(-HALF, 0, Math.PI);
-    gun.position.set(0, -0.33, 0.02);
+    gun.position.set(0, -0.3, 0.02);
     gun.scale.setScalar(0.92);
     u.elbowR.add(gun);
     u.gun = gun;
+    u.gunRest = gun.rotation;
   }
 
-  // ---- kafa
-  const head = pivot(0, 1.7, 0);
-  const helmet = (P.helmet | 0) % 4;
-  const skull = mesh(sph(0.105, 12, 10), H.skin);
-  skull.scale.set(0.92, 1.1, 1.0);
-  head.add(skull);
-  const nose = mesh(box(0.025, 0.04, 0.03), H.skin);
-  nose.position.set(0, -0.005, 0.1);
-  head.add(nose);
-  if (helmet === 3) {
-    // cam fanus: yüz görünür
-    for (const sx of [-1, 1]) {
-      const eye = mesh(sph(0.012, 6, 4), std(o.dead ? 0xd8d8cc : 0x151515, { roughness: 0.3 }));
-      eye.position.set(sx * 0.035, 0.025, 0.088);
-      head.add(eye);
-    }
-    const hair = mesh(sph(0.11, 10, 6), std(0x2a2118));
-    hair.scale.set(0.95, 0.6, 1.0);
-    hair.position.set(0, 0.06, -0.02);
-    head.add(hair);
-    const glass = mesh(sph(0.19, 14, 10), H.lensGlass);
-    head.add(glass);
-    const ring = mesh(cyl2(0.15, 0.17, 0.07, 14), suit);
-    ring.position.y = -0.17;
-    const ringL = mesh(cyl2(0.152, 0.152, 0.012, 14), visor);
-    ringL.position.y = -0.14;
-    head.add(ring, ringL);
-  } else {
-    const shell = mesh(sph(0.15, 14, 10), suit);
-    shell.scale.set(1, 0.98, 1.06);
-    shell.position.y = 0.01;
-    head.add(shell);
-    const brow = mesh(box(0.24, 0.025, 0.1), suit2);
-    brow.position.set(0, 0.06, 0.1);
-    head.add(brow);
-    if (helmet === 0) {
-      const vz = mesh(sph(0.13, 12, 8), visor);
-      vz.scale.set(0.95, 0.42, 0.62);
-      vz.position.set(0, -0.005, 0.07);
-      const rim = mesh(box(0.27, 0.016, 0.04), dark);
-      rim.position.set(0, 0.05, 0.14);
-      const chin = mesh(box(0.14, 0.07, 0.06), dark);
-      chin.position.set(0, -0.09, 0.115);
-      const hl = mesh(box(0.04, 0.03, 0.03), glow(0xfff2c4, o.dead ? 0.05 : 1.6));
-      hl.position.set(0.09, 0.115, 0.1);
-      head.add(vz, rim, chin, hl);
-    } else if (helmet === 1) {
-      const hood = mesh(sph(0.16, 12, 8), dark);
-      hood.scale.set(1, 0.7, 1.05);
-      hood.position.set(0, 0.07, -0.03);
-      const goggles = mesh(box(0.25, 0.06, 0.06), visor);
-      goggles.position.set(0, 0.0, 0.14);
-      const strapH = mesh(cyl2(0.152, 0.152, 0.03, 14), dark);
-      strapH.position.y = 0.0;
-      const mask = mesh(box(0.14, 0.1, 0.08), dark);
-      mask.position.set(0, -0.08, 0.125);
-      const lamp = mesh(box(0.08, 0.06, 0.06), glow(0xfff2c4, o.dead ? 0.05 : 1.8));
-      lamp.position.set(0, 0.145, 0.12);
-      const lampB = mesh(box(0.1, 0.02, 0.07), metal);
-      lampB.position.set(0, 0.113, 0.11);
-      head.add(hood, goggles, strapH, mask, lamp, lampB);
-    } else if (helmet === 2) {
-      shell.visible = false;
-      const cap = mesh(sph(0.125, 12, 8), suit2);
-      cap.scale.set(1, 0.7, 1.05);
-      cap.position.set(0, 0.07, -0.01);
-      const mask = mesh(box(0.2, 0.15, 0.09), dark);
-      mask.position.set(0, -0.025, 0.1);
-      for (const sx of [-1, 1]) {
-        const lens = mesh(cyl2(0.04, 0.04, 0.025, 10), visor);
-        lens.rotation.x = HALF;
-        lens.position.set(sx * 0.055, 0.015, 0.152);
-        const filt = mesh(cyl2(0.042, 0.042, 0.06, 10), metal);
-        filt.rotation.x = HALF;
-        filt.position.set(sx * 0.07, -0.075, 0.155);
-        head.add(lens, filt);
-      }
-      const strapB = mesh(cyl2(0.128, 0.128, 0.02, 12), H.strap);
-      strapB.position.y = 0.03;
-      head.add(cap, mask, strapB);
-    }
-  }
-  if (o.dead) {   // kan lekeleri
-    const bl = std(0x3a0606, { roughness: 0.3 });
-    const s1 = mesh(box(0.14, 0.22, 0.012), bl); s1.position.set(0.06, 1.33, 0.142); g.add(s1);
-    const s2 = mesh(box(0.1, 0.1, 0.012), bl); s2.position.set(-0.05, 1.08, 0.13); g.add(s2);
-    const s3 = mesh(box(0.012, 0.18, 0.09), bl); s3.position.set(0.1, 0.78, 0.0); g.add(s3);
-  }
+  // =============== kafa
+  const head = pivot(0, 0.66, 0);
   u.head = head;
-  g.add(head);
-
-  // ---- sırt çantası
-  const pack = (P.pack | 0) % 4;
-  if (pack === 1) {
-    for (const x of [-0.1, 0.1]) {
-      const t = mesh(cyl2(0.075, 0.075, 0.55, 10), metal);
-      t.position.set(x, 1.3, -0.23);
-      const cap = mesh(sph(0.075, 8, 6), dark);
-      cap.position.set(x, 1.58, -0.23);
-      const valve = mesh(cyl(0.02, 0.06, 6), H.strap);
-      valve.position.set(x, 1.65, -0.23);
-      const band2 = mesh(cyl2(0.08, 0.08, 0.03, 10), H.strap);
-      band2.position.set(x, 1.2, -0.23);
-      g.add(t, cap, valve, band2);
-    }
-    const hose = mesh(cyl(0.012, 0.35, 5), H.rubber);
-    hose.position.set(0, 1.66, -0.15);
-    hose.rotation.x = 0.8;
-    g.add(hose);
-  } else if (pack === 2) {
-    const b = mesh(box(0.34, 0.42, 0.15), dark);
-    b.position.set(0, 1.33, -0.22);
-    const lid = mesh(box(0.35, 0.05, 0.16), suit2);
-    lid.position.set(0, 1.55, -0.22);
-    const ant = mesh(cyl(0.01, 0.75, 6), metal);
-    ant.position.set(0.12, 1.85, -0.25);
-    const tip = mesh(sph(0.028, 8, 6), glow(0xff3b2f, 1.6));
-    tip.position.set(0.12, 2.23, -0.25);
-    g.add(b, lid, ant, tip);
-  } else if (pack === 3) {
-    const b = mesh(box(0.36, 0.46, 0.16), dark);
-    b.position.set(0, 1.3, -0.23);
-    g.add(b);
-    for (let i = 0; i < 3; i++) {
-      const bar = mesh(box(0.28, 0.035, 0.02), glow(0x59e07a, 1.2));
-      bar.position.set(0, 1.18 + i * 0.12, -0.32);
-      g.add(bar);
-    }
-  } else {
-    const b = mesh(box(0.3, 0.36, 0.12), suit2);
-    b.position.set(0, 1.33, -0.2);
-    const pk = mesh(box(0.22, 0.1, 0.04), dark);
-    pk.position.set(0, 1.24, -0.27);
-    g.add(b, pk);
+  chest.add(head);
+  const skull = add(head, sph(0.1, 18, 14), skin, 0, 0.03, -0.005, 0.86, 1.1, 1.02);
+  add(head, sph(0.08, 14, 10), skin, 0, -0.043, 0.012, 1.0, 0.9, 0.98);                            // çene/yanak
+  add(head, sph(0.03, 8, 6), skin, 0, -0.092, 0.07, 1.2, 0.8, 1.0);                                // çene ucu
+  for (const sx of [-1, 1]) {
+    add(head, sph(0.026, 8, 6), skin, sx * 0.087, 0.0, -0.005, 0.45, 1.0, 0.75);                   // kulak
+  }
+  // yüz: göz akları, iris, göz kapağı, kaşlar, burun, ağız
+  const eyeW = std(o.dead ? 0xcfcfc0 : 0xf2f0ea, { roughness: 0.3 });
+  const iris = std(o.dead ? 0x8a8a80 : eyeC, { roughness: 0.3 });
+  const pupil = std(0x050505, { roughness: 0.2 });
+  u.lids = [];
+  for (const sx of [-1, 1]) {
+    add(head, sph(0.0135, 10, 8), eyeW, sx * 0.037, 0.04, 0.085, 1.2, 0.8, 0.7);
+    add(head, sph(0.0098, 8, 6), iris, sx * 0.037, 0.04, 0.0925, 1, 1, 0.5);
+    add(head, sph(0.0045, 6, 4), pupil, sx * 0.037, 0.04, 0.0965, 1, 1, 0.4);
+    const lid = add(head, sph(0.0155, 10, 8), skin, sx * 0.037, 0.043, 0.0855, 1.25, 0.01, 0.8);
+    lid.userData.base = 0.01;
+    u.lids.push(lid);
+    add(head, box(0.042, 0.009, 0.012), hairM, sx * 0.038, 0.068, 0.088, 1, 1, 1, -0.2, 0, sx * -0.14 + (faceV === 1 ? sx * 0.18 : 0));
+  }
+  add(head, box(0.016, 0.05, 0.02), skin, 0, 0.012, 0.1, 1, 1, 1, -0.2, 0, 0);                    // burun sırtı
+  add(head, sph(0.02, 8, 6), skin, 0, -0.012, 0.108, 1.1, 0.9, 1.0);
+  add(head, sph(0.011, 6, 4), skinD, -0.014, -0.02, 0.104);
+  add(head, sph(0.011, 6, 4), skinD, 0.014, -0.02, 0.104);
+  const mw = faceV === 2 ? 0.06 : 0.05;
+  add(head, box(mw, 0.007, 0.01), H.mouth, 0, -0.055, 0.092, 1, 1, 1, 0, 0, faceV === 1 ? 0.0 : 0);
+  add(head, box(mw * 0.8, 0.012, 0.012), skinD, 0, -0.0645, 0.088, 1, 1, 1, 0.1, 0, 0);          // alt dudak gölgesi
+  if (faceV === 3) {   // yara izi
+    add(head, box(0.006, 0.07, 0.006), std(0x7a2a2a, { roughness: 0.5 }), 0.045, 0.02, 0.09, 1, 1, 1, 0, 0, 0.25);
   }
 
-  // taşınan sigorta (yalnızca taşırken görünür)
+  // ---- saç
+  const covered = head_ === 0 || head_ === 1 || head_ === 6 ? 1 : head_ === 2 || head_ === 4 ? 2 : 0;
+  const hair = new THREE.Group();
+  head.add(hair);
+  const cap = (r, y, z, sx = 0.9, sy = 1.0, sz = 1.05, len = 1.95) => add(hair, dome(r, len, 16), hairM, 0, y, z, sx, sy, sz, -0.5, 0, 0);
+  if (hairStyle !== 0 && covered < 2) {
+    if (hairStyle === 1) cap(0.103, 0.045, -0.005, 0.87, 1.04, 1.02, 1.8);                         // kısa kesim
+    if (hairStyle === 2 || hairStyle === 3) {
+      cap(0.108, 0.05, -0.01, 0.9, 1.06, 1.05, 1.95);
+      if (covered === 0) add(hair, box(0.17, 0.035, 0.045), hairM, hairStyle === 3 ? 0.02 : 0, 0.108, 0.075, 1, 1, 1, 0.5, 0, hairStyle === 3 ? -0.18 : 0);
+    }
+    if (hairStyle === 4 || hairStyle === 5 || hairStyle === 6) {
+      cap(0.11, 0.05, -0.012, 0.92, 1.06, 1.06, 2.0);
+      if (hairStyle === 4) {   // uzun saç: omuza kadar iner
+        add(hair, box(0.19, 0.26, 0.05), hairM, 0, -0.07, -0.085, 1, 1, 1, 0.05, 0, 0);
+        for (const sx of [-1, 1]) add(hair, box(0.03, 0.2, 0.09), hairM, sx * 0.085, -0.04, -0.03);
+      }
+      if (hairStyle === 5) {   // at kuyruğu
+        add(hair, cyl2(0.032, 0.018, 0.24, 8), hairM, 0, -0.03, -0.14, 1, 1, 1, 0.4, 0, 0);
+        add(hair, sph(0.026, 8, 6), hairM, 0, 0.0, -0.105);
+      }
+      if (hairStyle === 6 && covered === 0) add(hair, sph(0.05, 10, 8), hairM, 0, 0.14, -0.05);   // topuz
+      if (hairStyle === 6) add(hair, sph(0.04, 8, 6), hairM, 0, 0.1, -0.1);
+    }
+    if (hairStyle === 7 && covered === 0) {   // mohawk
+      for (let i = 0; i < 6; i++) add(hair, box(0.022, 0.07 - Math.abs(i - 2.5) * 0.008, 0.035), hairM, 0, 0.12 - Math.abs(i - 2.5) * 0.005, 0.07 - i * 0.03, 1, 1, 1, -0.2 + i * 0.1, 0, 0);
+      cap(0.1, 0.035, -0.005, 0.8, 1.0, 1.0, 1.7);
+    }
+    if (hairStyle === 8 && covered === 0) add(hair, sph(0.15, 14, 10), hairM, 0, 0.06, -0.025, 1.0, 0.95, 1.0);   // afro
+    if (hairStyle === 9) {   // dağınık/kıvırcık
+      cap(0.105, 0.05, -0.008, 0.9, 1.05, 1.05, 2.0);
+      if (covered === 0) for (let i = 0; i < 9; i++) {
+        const a = i * 0.7;
+        add(hair, sph(0.04, 7, 5), hairM, Math.cos(a) * 0.06, 0.1 + (i % 3) * 0.012, Math.sin(a) * 0.06 - 0.01);
+      }
+    }
+  }
+  // sakal ve bıyık
+  const beardM = std(mixHex(hairC, 0x000000, 0.1), { roughness: 0.8 });
+  if (beard === 1) add(head, dome(0.093, 1.5, 14), std(mixHex(skinC, hairC, 0.45), { roughness: 0.85 }), 0, -0.075, 0.012, 0.87, 0.9, 1.02, Math.PI, 0, 0);
+  if (beard >= 2) add(head, box(0.058, 0.014, 0.02), beardM, 0, -0.037, 0.104, 1, 1, 1, 0.1, 0, 0);
+  if (beard === 3) add(head, box(0.026, 0.035, 0.022), beardM, 0, -0.092, 0.092, 1, 1, 1, 0.2, 0, 0);
+  if (beard === 4) {
+    add(head, sph(0.082, 12, 10), beardM, 0, -0.065, 0.01, 0.98, 0.78, 0.98);
+    add(head, box(0.058, 0.014, 0.02), beardM, 0, -0.037, 0.104, 1, 1, 1, 0.1, 0, 0);
+    add(head, sph(0.03, 8, 6), beardM, 0, -0.105, 0.06, 1.3, 1, 1);
+  }
+
+  // ---- maske
+  if (mask === 1) {            // cerrahi maske
+    add(head, box(0.14, 0.085, 0.075), std(0x9ed6e6, { roughness: 0.8 }), 0, -0.04, 0.062, 1, 1, 1, 0.05, 0, 0);
+    for (let i = 0; i < 3; i++) add(head, box(0.13, 0.004, 0.077), std(0x7fbccf), 0, -0.06 + i * 0.02, 0.063);
+    for (const sx of [-1, 1]) add(head, cyl(0.004, 0.1, 4), H.white, sx * 0.088, -0.01, 0.0, 1, 1, 1, 0, 0, 0.1);
+  } else if (mask === 2) {     // bandana
+    add(head, dome(0.098, 1.65, 14), std(0x7a1d1d, { roughness: 0.95 }), 0, -0.052, 0.008, 0.9, 0.98, 1.06, Math.PI, 0, 0);
+    add(head, box(0.14, 0.05, 0.07), std(0x7a1d1d, { roughness: 0.95 }), 0, -0.03, 0.075);
+    add(head, box(0.05, 0.08, 0.02), std(0x7a1d1d), 0, -0.06, -0.1);
+  } else if (mask === 3) {     // yarım yüz solunum maskesi
+    add(head, sph(0.075, 12, 8), std(0x23272b, { roughness: 0.6 }), 0, -0.045, 0.06, 1.1, 0.85, 0.85);
+    for (const sx of [-1, 1]) { const f = add(head, cyl2(0.03, 0.03, 0.04, 10), metal, sx * 0.058, -0.065, 0.1, 1, 1, 1, Math.PI / 2, 0, 0); void f; }
+    add(head, cyl2(0.1, 0.1, 0.014, 14), strap, 0, 0.01, 0, 0.9, 1, 1.0);
+  }
+
+  // ---- gözlük
+  if (glasses === 1) {
+    for (const sx of [-1, 1]) {
+      add(head, cyl2(0.026, 0.026, 0.006, 14), std(0x14181c, { roughness: 0.3, metalness: 0.5 }), sx * 0.037, 0.04, 0.105, 1, 1, 1, Math.PI / 2, 0, 0);
+      add(head, cyl2(0.022, 0.022, 0.007, 14), H.lensGlass, sx * 0.037, 0.04, 0.107, 1, 1, 1, Math.PI / 2, 0, 0);
+      add(head, box(0.004, 0.004, 0.1), std(0x14181c), sx * 0.09, 0.045, 0.045);
+    }
+    add(head, box(0.024, 0.004, 0.006), std(0x14181c), 0, 0.045, 0.108);
+  } else if (glasses === 2) {
+    for (const sx of [-1, 1]) {
+      add(head, box(0.056, 0.036, 0.008), std(0x090a0c, { roughness: 0.15, metalness: 0.5 }), sx * 0.038, 0.04, 0.106);
+      add(head, box(0.005, 0.01, 0.1), std(0x090a0c), sx * 0.091, 0.05, 0.05);
+    }
+    add(head, box(0.024, 0.008, 0.008), std(0x090a0c), 0, 0.05, 0.108);
+  } else if (glasses === 3) {   // koruyucu gözlük: bantlı, renkli camlı
+    add(head, cyl2(0.106, 0.106, 0.045, 18), std(0x1b1e22, { roughness: 0.85 }), 0, 0.045, -0.002, 0.88, 1, 1.03);
+    for (const sx of [-1, 1]) {
+      add(head, cyl2(0.036, 0.036, 0.03, 12), std(0x23272b, { roughness: 0.5 }), sx * 0.042, 0.045, 0.098, 1, 1, 1, Math.PI / 2, 0, 0);
+      add(head, cyl2(0.029, 0.029, 0.03, 12), visor, sx * 0.042, 0.045, 0.108, 1, 1, 1, Math.PI / 2, 0, 0);
+    }
+    add(head, box(0.05, 0.03, 0.04), std(0x23272b), 0, 0.04, 0.1);
+  }
+
+  // ---- başlık / kask
+  if (head_ === 0) {            // baret: kubbe, siperlik, sırt, el feneri
+    const shell = std(mixHex(suitC, 0xf0c020, 0.55), { roughness: 0.45 });
+    add(head, dome(0.125, 1.75, 18), shell, 0, 0.058, -0.008, 0.94, 1.0, 1.1, -0.1, 0, 0);
+    add(head, cyl2(0.128, 0.128, 0.018, 18), shell, 0, 0.074, 0, 0.96, 1, 1.1);
+    add(head, box(0.2, 0.012, 0.075), shell, 0, 0.072, 0.115, 1, 1, 1, 0.08, 0, 0);
+    add(head, box(0.024, 0.02, 0.19), std(dimHex(mixHex(suitC, 0xf0c020, 0.55), 0.85), { roughness: 0.45 }), 0, 0.178, -0.005);
+    add(head, box(0.07, 0.05, 0.05), dark, 0, 0.115, 0.115);
+    add(head, box(0.045, 0.03, 0.03), glow(0xfff2c4, o.dead ? 0.05 : 1.8), 0, 0.115, 0.14);
+  } else if (head_ === 1) {     // kep
+    const capM = std(dimHex(suitC, 0.9), { roughness: 0.85 });
+    add(head, dome(0.118, 1.7, 16), capM, 0, 0.058, -0.006, 0.92, 1.0, 1.08, -0.15, 0, 0);
+    add(head, box(0.17, 0.01, 0.1), capM, 0, 0.072, 0.115, 1, 1, 1, 0.1, 0, 0);
+    add(head, sph(0.012, 6, 4), strap, 0, 0.18, -0.01);
+    add(head, box(0.05, 0.03, 0.006), patch, 0, 0.1, 0.108, 1, 1, 1, -0.3, 0, 0);
+  } else if (head_ === 2) {     // bere
+    const bm = std(dimHex(suitC, 0.85), { roughness: 1 });
+    add(head, dome(0.117, 1.95, 16), bm, 0, 0.044, -0.01, 0.93, 1.06, 1.08, -0.18, 0, 0);
+    add(head, cyl2(0.112, 0.112, 0.045, 16), std(dimHex(suitC, 0.7), { roughness: 1 }), 0, 0.078, -0.006, 0.92, 1, 1.08, -0.18, 0, 0);
+    add(head, sph(0.028, 8, 6), bm, 0, 0.16, -0.05);
+  } else if (head_ === 3) {     // kulaklık + mikrofon
+    for (const sx of [-1, 1]) {
+      add(head, cyl2(0.04, 0.04, 0.03, 12), std(0x1b1e22, { roughness: 0.6 }), sx * 0.1, 0.0, 0.0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(head, cyl2(0.034, 0.034, 0.012, 12), visor, sx * 0.118, 0.0, 0.0, 1, 1, 1, 0, 0, Math.PI / 2);
+    }
+    add(head, dome(0.112, 1.35, 16), std(0x1b1e22, { roughness: 0.6 }), 0, 0.045, 0, 0.78, 1.0, 0.18, 0, 0, 0);
+    add(head, cyl(0.004, 0.1, 4), std(0x1b1e22), 0.1, -0.04, 0.06, 1, 1, 1, 1.3, 0, 0.3);
+    add(head, sph(0.011, 6, 4), dark, 0.075, -0.06, 0.115);
+  } else if (head_ === 4) {     // kapüşon
+    const hd = std(dimHex(suitC, 0.92), { roughness: 0.98 });
+    add(head, dome(0.128, 1.98, 18), hd, 0, 0.04, -0.03, 0.96, 1.04, 1.12, -0.5, 0, 0);
+    add(head, sph(0.1, 10, 8), hd, 0, -0.01, -0.1, 1.1, 1.05, 0.7);
+  } else if (head_ === 6) {     // taktik kask
+    const hm = std(0x353b35, { roughness: 0.65 });
+    add(head, dome(0.122, 1.85, 18), hm, 0, 0.05, -0.012, 0.94, 1.0, 1.1, -0.12, 0, 0);
+    add(head, box(0.04, 0.035, 0.05), dark, 0, 0.14, 0.095);
+    add(head, box(0.008, 0.05, 0.18), strap, -0.095, 0.05, 0.0);
+    add(head, box(0.008, 0.05, 0.18), strap, 0.095, 0.05, 0.0);
+    add(head, box(0.03, 0.02, 0.06), metal, 0, 0.17, 0.02);
+    add(head, sph(0.02, 8, 6), glow(0x6aff7a, 1.4), 0.0, 0.168, 0.07);
+  } else if (head_ === 7) {     // cam fanus
+    add(head, sph(0.19, 18, 12), H.lensGlass, 0, 0.0, 0.005);
+    add(head, cyl2(0.15, 0.17, 0.07, 16), top, 0, -0.16, 0, 1, 1, 0.95);
+    add(head, cyl2(0.152, 0.152, 0.012, 16), visor, 0, -0.13, 0, 1, 1, 0.95);
+  }
+  if (o.dead) {   // yüze bulaşmış kan
+    const bl = std(0x3a0606, { roughness: 0.3 });
+    add(head, box(0.035, 0.1, 0.01), bl, 0.045, -0.01, 0.099, 1, 1, 1, 0, 0, 0.1);
+  }
+
+  // =============== sırt çantası (gövdeye bağlı)
+  const pack = pick("pack", 6);
+  const pz = -0.19;
+  if (pack === 0) {
+    add(chest, box(0.3, 0.38, 0.12), topD, 0, 0.3, pz);
+    add(chest, box(0.22, 0.1, 0.04), dark, 0, 0.18, pz - 0.07);
+    add(chest, box(0.1, 0.22, 0.03), strap, 0, 0.3, pz - 0.075);
+  } else if (pack === 1) {
+    for (const x of [-0.09, 0.09]) {
+      add(chest, cyl2(0.07, 0.07, 0.55, 12), metal, x, 0.3, pz - 0.01);
+      add(chest, sph(0.07, 8, 6), dark, x, 0.58, pz - 0.01);
+      add(chest, cyl(0.02, 0.06, 6), strap, x, 0.65, pz - 0.01);
+      add(chest, cyl2(0.075, 0.075, 0.03, 12), strap, x, 0.2, pz - 0.01);
+    }
+    add(chest, cyl(0.012, 0.3, 5), H.rubber, 0, 0.62, pz + 0.04, 1, 1, 1, 0.9, 0, 0);
+  } else if (pack === 2) {
+    add(chest, box(0.32, 0.4, 0.14), dark, 0, 0.3, pz);
+    add(chest, box(0.33, 0.05, 0.15), topD, 0, 0.5, pz);
+    add(chest, cyl(0.01, 0.75, 6), metal, 0.12, 0.85, pz - 0.03);
+    add(chest, sph(0.026, 8, 6), glow(0xff3b2f, 1.6), 0.12, 1.22, pz - 0.03);
+  } else if (pack === 3) {
+    add(chest, box(0.34, 0.44, 0.15), dark, 0, 0.28, pz);
+    for (let i = 0; i < 3; i++) add(chest, box(0.26, 0.032, 0.02), glow(0x59e07a, 1.2), 0, 0.15 + i * 0.12, pz - 0.085);
+  } else if (pack === 5) {   // omuz çantası ve alet torbası
+    add(chest, box(0.26, 0.2, 0.09), std(0x4a4f3a, { roughness: 0.9 }), 0.18, -0.12, 0.0);
+    add(chest, box(0.05, 0.52, 0.012), strap, 0.0, 0.3, 0.115, 1, 1, 1, 0, 0, -0.6);
+    add(chest, box(0.05, 0.52, 0.012), strap, 0.0, 0.3, -0.115, 1, 1, 1, 0, 0, -0.6);
+  }
+
+  // taşınan sigorta
   const fuse = mesh(cyl(0.07, 0.28, 8), glow(0xc8ff3a, 1.6));
   fuse.position.set(0.0, 2.1, 0);
   fuse.visible = false;
   g.add(fuse);
   u.fuse = fuse;
-
-  // omuz fenerinin çıktığı yer
   u.muzzle = new THREE.Object3D();
   u.muzzle.position.set(0.3, 1.5, 0.5);
   g.add(u.muzzle);
+  // kişiye özgü animasyon fazı ve göz kırpma zamanı
+  let seed = 7;
+  for (const k of Object.keys(P).sort()) seed = (seed * 31 + (P[k] | 0) + 3) % 9973;
+  u.seed = seed;
+  u.ph = (seed % 100) * 0.37;
+  u.hand = false;
   g.userData = u;
   return g;
 }
 const HALF = Math.PI / 2;
 
 export function createAvatar(profile) {
-  return buildHuman(profile || {});
+  const g = buildHuman(profile || {});
+  return g;
 }
 
+const sm = (cur, tgt, k) => cur + (tgt - cur) * k;
+
+// speed: m/s, t: saniye, pitch: bakış açısı (yukarı +), down: yerde
 export function animateAvatar(g, speed, t, pitch, down, y = 0) {
   const u = g.userData;
-  const k = Math.min(speed / 3.2, 1.3);
-  const ph = t * 9;
-  const sw = Math.sin(ph) * k * 0.72;
-  u.legL.rotation.x = sw;
-  u.legR.rotation.x = -sw;
-  u.kneeL.rotation.x = Math.max(0, -Math.sin(ph)) * k * 1.0 + 0.05;   // ileri giderken diz kırılır
-  u.kneeR.rotation.x = Math.max(0, Math.sin(ph)) * k * 1.0 + 0.05;
-  // iki elle silah tutma duruşu; yürürken hafif sarsıntı
-  const bob = Math.sin(ph * 2) * 0.025 * k;
-  u.armR.rotation.set(-1.28 - pitch + bob, 0, -0.1);
-  u.elbowR.rotation.x = -0.12;
-  u.armL.rotation.set(-1.22 - pitch + bob, 0, 0.42);
-  u.elbowL.rotation.x = -0.28;
-  u.head.rotation.x = -pitch * 0.7;
+  const tt = t + u.ph;
+  const k = Math.min(speed / 3.4, 1.35);          // 0 dururken, 1 yürürken, ~1.35 koşarken
+  const run = Math.max(0, Math.min(1, (speed - 4.4) / 2));
+  const ph = tt * (8.2 + run * 2.8);
+  const s1 = Math.sin(ph), c1 = Math.cos(ph);
+  const idle = 1 - Math.min(1, k * 2);
+  const br = Math.sin(tt * 1.7);                  // nefes
+
   if (down) {
     g.rotation.x = -Math.PI / 2;
     g.position.y = 0.16;
-    u.legL.rotation.x = u.legR.rotation.x = 0;
-    u.armL.rotation.set(0.3, 0, 0.35);
-    u.armR.rotation.set(0.2, 0, -0.3);
-  } else {
-    g.rotation.x = 0;
-    g.position.y = y;
-    if (y > 0.05) { u.legL.rotation.x = -0.5; u.legR.rotation.x = 0.4; u.kneeL.rotation.x = 0.9; u.kneeR.rotation.x = 0.5; }
+    u.hips.rotation.set(0, 0, 0); u.chest.rotation.set(0.1, 0, 0);
+    u.legL.rotation.set(0.1, 0, -0.12); u.legR.rotation.set(-0.12, 0, 0.14);
+    u.kneeL.rotation.x = 0.15; u.kneeR.rotation.x = 0.5;
+    u.footL.rotation.x = 0.2; u.footR.rotation.x = 0.1;
+    u.armL.rotation.set(0.3, 0, 0.35); u.armR.rotation.set(0.2, 0, -0.3);
+    u.elbowL.rotation.x = -0.3; u.elbowR.rotation.x = -0.2;
+    u.head.rotation.set(0.15, 0.4, 0.1);
+    for (const l of u.lids) l.scale.y = 1;
+    if (u.gun) u.gun.rotation.set(0, 0, 0);
+    return;
+  }
+  g.rotation.x = 0;
+
+  // ---- gövde: yürürken kalça ve omuzlar zıt yönde döner, öne eğilme hızla artar
+  const bob = Math.abs(c1) * 0.028 * k - 0.012 * k;
+  g.position.y = y + bob;
+  u.hips.position.x = Math.sin(tt * 0.6) * 0.008 * idle + s1 * 0.012 * k;
+  u.hips.rotation.y = -s1 * 0.13 * k;
+  u.hips.rotation.z = s1 * 0.04 * k + Math.sin(tt * 0.6) * 0.012 * idle;
+  u.chest.rotation.y = s1 * 0.11 * k + Math.sin(tt * 0.35) * 0.04 * idle;
+  u.chest.rotation.x = 0.02 + 0.07 * k + 0.1 * run + br * 0.012;
+  u.chest.rotation.z = -s1 * 0.025 * k;
+  u.chest.scale.set(1 + br * 0.008, 1 + br * 0.012, 1 + br * 0.012);
+
+  // ---- bacaklar: topuk vuruşu, diz bükülmesi, parmak ucu itişi
+  const stride = 0.62 + run * 0.35;
+  const sw = s1 * k * stride;
+  const bendL = Math.max(0, -c1) * k * (0.9 + run * 0.5), bendR = Math.max(0, c1) * k * (0.9 + run * 0.5);
+  u.legL.rotation.set(sw - 0.04 * idle, 0, 0.02 + (Math.sin(tt * 0.6) > 0 ? 0.02 : 0) * idle);
+  u.legR.rotation.set(-sw - 0.04 * idle, 0, -0.02);
+  u.kneeL.rotation.x = 0.06 + bendL + idle * 0.05;
+  u.kneeR.rotation.x = 0.06 + bendR + idle * 0.05 + Math.sin(tt * 0.6) * 0.04 * idle;
+  u.footL.rotation.x = -(u.legL.rotation.x + u.kneeL.rotation.x) * 0.55 + Math.max(0, -c1) * 0.4 * k;
+  u.footR.rotation.x = -(u.legR.rotation.x + u.kneeR.rotation.x) * 0.55 + Math.max(0, c1) * 0.4 * k;
+
+  // ---- kollar: silahı iki elle, göğüs hizasında, dirsekler bükülü ve doğal tutuş
+  const aim = -pitch;
+  const gunBob = Math.sin(ph * 2) * 0.018 * k;
+  const lift = run * 0.12;
+  u.armR.rotation.set(-0.95 + aim * 0.85 + gunBob - lift, 0.06, -0.06);
+  u.elbowR.rotation.x = -0.75 + aim * 0.15;
+  u.armL.rotation.set(-0.95 + aim * 0.85 + gunBob - lift, 0.0, 0.42 + k * 0.03);
+  u.elbowL.rotation.x = -0.55 + aim * 0.1;
+  u.armR.rotation.x += br * 0.01;
+  u.armL.rotation.x += br * 0.01;
+  if (u.gun) {
+    const C = u.armR.rotation.x + u.elbowR.rotation.x;
+    u.gun.rotation.set(-Math.PI + 0.17 - pitch - C, 0, Math.PI);
+  }
+
+  // ---- kafa: dengelenir, bakışı hafifçe gezdirir, göz kırpar
+  u.head.rotation.x = -pitch * 0.7 - u.chest.rotation.x * 0.6;
+  u.head.rotation.y = -u.chest.rotation.y * 0.8 + Math.sin(tt * 0.45) * 0.18 * idle + Math.sin(tt * 0.9) * 0.03;
+  u.head.rotation.z = Math.sin(tt * 0.31) * 0.03 * idle - u.chest.rotation.z;
+  const bl = Math.sin(tt * 0.9 + u.seed) > 0.985 || (tt * 0.37 + u.seed) % 4.2 < 0.12;
+  for (const l of u.lids) l.scale.y = sm(l.scale.y, bl ? 1 : 0.01, 0.6);
+
+  if (y > 0.05) {   // havada
+    u.legL.rotation.x = -0.45; u.legR.rotation.x = 0.35;
+    u.kneeL.rotation.x = 0.8; u.kneeR.rotation.x = 0.45;
+    u.footL.rotation.x = 0.2; u.footR.rotation.x = 0.1;
   }
 }
 
@@ -1290,7 +1478,7 @@ export function createBody(variant, suitCol) {
   const v = variant % 4;
   const P = BODY_POSE[v];
   const g = new THREE.Group();
-  const prof = { helmet: (variant * 3 + 1) % 4, pack: variant % 4, visor: variant, patch: variant + 2 };
+  const prof = { helmet: [5, 0, 2, 1][v], pack: [0, 4, 1, 5][v], visor: variant, patch: variant + 2, skin: (variant * 3 + 1) % 8, hair: (variant * 3 + 2) % 10, hcol: (variant * 7) % 10, beard: [0, 1, 4, 0][v], outfit: v, pants: (variant * 3) % 8, boots: v % 5, gloves: v % 4, mask: [0, 0, 1, 0][v], glasses: [0, 1, 0, 2][v], eyes: variant % 5, face: [0, 3, 0, 1][v] };
   const h = buildHuman(prof, { suitCol, dead: true, noGun: true });
   const u = h.userData;
   u.armL.rotation.set(P.aL[0], P.aL[1], P.aL[2]);

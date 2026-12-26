@@ -7,7 +7,8 @@ from . import config as C
 NAME_RE = re.compile(r"[^\w\-. çğıöşüÇĞİÖŞÜ]", re.UNICODE)
 
 # Karakter özelleştirme: istemci renk paletlerini tutar, sunucu sadece indeks aralığını doğrular.
-PROFILE_LIMITS = {"suit": 10, "visor": 8, "helmet": 4, "pack": 4, "patch": 8}
+PROFILE_LIMITS = {"suit": 10, "visor": 8, "helmet": 8, "pack": 6, "patch": 8, "skin": 8, "hair": 10, "hcol": 10,
+                  "beard": 5, "outfit": 4, "pants": 8, "boots": 5, "gloves": 4, "mask": 4, "glasses": 4, "eyes": 5, "face": 4}
 
 # Eşya kodları (istemciyle paylaşılır)
 ICODE = {None: 0, "flashlight": 1, "battery": 2, "medkit": 3, "fuse": 4, "card_a": 5, "card_b": 6,

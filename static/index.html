@@ -54,11 +54,7 @@
       <label class="field"><span data-i18n="ui.nickname">Nickname</span>
         <input id="name" maxlength="14" data-i18n-ph="ui.nick_ph" autocomplete="off">
       </label>
-      <div class="group"><span data-i18n="ui.suit">Suit</span><div id="sw-suit" class="swatches"></div></div>
-      <div class="group"><span data-i18n="ui.visor">Visor</span><div id="sw-visor" class="swatches"></div></div>
-      <div class="group"><span data-i18n="ui.armband">Armband</span><div id="sw-patch" class="swatches"></div></div>
-      <div class="group"><span data-i18n="ui.helmet">Helmet</span><div id="op-helmet" class="opts"></div></div>
-      <div class="group"><span data-i18n="ui.pack">Backpack</span><div id="op-pack" class="opts"></div></div>
+      <button id="btn-personalize" class="btn primary wide" data-i18n="ui.personalize">Personalize</button>
     </section>
 
     <section class="right">
@@ -102,7 +98,7 @@
         </div>
 
         <div id="lobby-info" class="info"></div>
-        <div class="row">
+        <div class="row lobby-actions">
           <button id="btn-ready" class="btn primary" data-i18n="ui.ready">I'm ready</button>
           <button id="btn-start" class="btn primary hidden" disabled data-i18n="ui.start">Start mission</button>
           <button id="btn-leave" class="btn" data-i18n="ui.leave">Leave room</button>
@@ -112,6 +108,17 @@
     </section>
   </div>
 </main>
+
+<!-- ============ KİŞİSELLEŞTİR (tam ekran) ============ -->
+<div id="cust" class="hidden">
+  <div class="cust-stage"><canvas id="cust-view"></canvas><div class="cust-ring"></div></div>
+  <aside class="cust-side">
+    <div class="cust-top"><h2 data-i18n="cust.title">Personalize</h2><button id="cust-rand" class="btn small" data-i18n="cust.randomize">Randomize</button></div>
+    <nav id="cust-tabs" class="cust-tabs"></nav>
+    <div id="cust-body" class="cust-body"></div>
+    <div class="cust-foot"><button id="cust-done" class="btn primary" data-i18n="cust.done">Done</button></div>
+  </aside>
+</div>
 
 <!-- ============ GAME ============ -->
 <div id="game" class="hidden">

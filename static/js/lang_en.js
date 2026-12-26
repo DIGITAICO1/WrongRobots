@@ -13,7 +13,7 @@ export default {
   },
   ui: {
     fullscreen: "Fullscreen", exit_fs: "Exit fullscreen", install: "Install app", linked: "SECURE LINK", subtitle: "CLEANUP MISSION",
-    your_char: "Your character", nickname: "Nickname", nick_ph: "Crew member", suit: "Suit", visor: "Visor",
+    personalize: "Personalize", your_char: "Your character", nickname: "Nickname", nick_ph: "Crew member", suit: "Suit", visor: "Visor",
     armband: "Armband", helmet: "Helmet", pack: "Backpack",
     create: "Create room", pub: "Public", code_ph: "ROOM CODE", join: "Join", open_rooms: "Open rooms",
     refresh: "Refresh", no_rooms: "No open rooms right now. Create your own!", connecting_list: "Connecting to the server...",
@@ -91,8 +91,22 @@ export default {
   map: { title: "FACTORY MAP", hint: "M: close", level: "FLOOR", you: "you" },
   end: { player: "Player", robots: "Robots", revives: "Revives", status: "Status", alive: "Alive", down: "Wounded", lost: "Lost",
     summary: "{r} robots disabled · Time {t}", timer: "Back to the lobby in {n} s", to_lobby: "Back to lobby" },
-  helmets: ["Standard", "Hooded", "Gas mask", "Dome"],
-  packs: ["None", "Oxygen tank", "Radio antenna", "Battery pack"],
+  helmets: ["Hard hat", "Cap", "Beanie", "Headset", "Hood", "Bare head", "Tactical helmet", "Bubble helmet"],
+  packs: ["Daypack", "Oxygen tanks", "Radio pack", "Power cell", "None", "Satchel"],
+  hairs: ["Bald", "Buzz cut", "Short", "Side part", "Long", "Ponytail", "Bun", "Mohawk", "Afro", "Messy curls"],
+  beards: ["Clean shaven", "Stubble", "Mustache", "Goatee", "Full beard"],
+  outfits: ["Coverall", "Work jacket", "Tactical vest", "Hoodie"],
+  masks: ["None", "Surgical mask", "Bandana", "Respirator"],
+  eyewear: ["None", "Round glasses", "Shades", "Goggles"],
+  gloveNames: ["Bare hands", "Black gloves", "Leather gloves", "Rubber gloves"],
+  faces: ["Neutral", "Stern", "Wide mouth", "Scarred"],
+  cust: {
+    title: "Personalize", randomize: "Randomize", done: "Done",
+    t_body: "Body", t_hair: "Hair", t_outfit: "Outfit", t_head: "Head", t_gear: "Gear",
+    g_skin: "Skin tone", g_eyes: "Eye color", g_face: "Face", g_hair: "Hairstyle", g_hcol: "Hair color", g_beard: "Facial hair",
+    g_outfit: "Style", g_suit: "Main color", g_pants: "Pants", g_boots: "Boots", g_gloves: "Gloves", g_patch: "Armband",
+    g_helmet: "Headgear", g_mask: "Mask", g_glasses: "Eyewear", g_visor: "Lens color", g_pack: "Backpack",
+  },
   story: {
     title: "WRONG ROBOTS", tagline: "Kronos Robotics factory. Night shift. The lights are out.",
     intro: [

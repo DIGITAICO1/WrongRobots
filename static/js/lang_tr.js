@@ -13,7 +13,7 @@ export default {
   },
   ui: {
     fullscreen: "Tam ekran", exit_fs: "Tam ekrandan çık", install: "Uygulamayı yükle", linked: "GÜVENLİ BAĞLANTI", subtitle: "TEMİZLİK GÖREVİ",
-    your_char: "Karakterin", nickname: "Takma ad", nick_ph: "Ekip üyesi", suit: "Tulum", visor: "Vizör",
+    personalize: "Kişiselleştir", your_char: "Karakterin", nickname: "Takma ad", nick_ph: "Ekip üyesi", suit: "Tulum", visor: "Vizör",
     armband: "Kol bandı", helmet: "Kask", pack: "Sırt çantası",
     create: "Oda kur", pub: "Herkese açık", code_ph: "ODA KODU", join: "Katıl", open_rooms: "Açık odalar",
     refresh: "Yenile", no_rooms: "Şu an açık oda yok. Kendi odanı kur!", connecting_list: "Sunucuya bağlanılıyor…",
@@ -91,8 +91,22 @@ export default {
   map: { title: "FABRİKA HARİTASI", hint: "M: kapat", level: "KAT", you: "sen" },
   end: { player: "Oyuncu", robots: "Robot", revives: "Diriltme", status: "Durum", alive: "Hayatta", down: "Yaralı", lost: "Kayıp",
     summary: "{r} robot etkisiz hale getirildi · Süre {t}", timer: "{n} sn sonra lobiye dönülüyor", to_lobby: "Lobiye dön" },
-  helmets: ["Standart", "Kapüşonlu", "Gaz maskesi", "Kubbe"],
-  packs: ["Yok", "Oksijen tüpü", "Telsiz anteni", "Pil paketi"],
+  helmets: ["Baret", "Kep", "Bere", "Kulaklık", "Kapüşon", "Çıplak baş", "Taktik kask", "Cam fanus"],
+  packs: ["Sırt çantası", "Oksijen tüpleri", "Telsiz paketi", "Enerji hücresi", "Yok", "Omuz çantası"],
+  hairs: ["Kel", "Sıfır numara", "Kısa", "Yandan ayrık", "Uzun", "At kuyruğu", "Topuz", "Mohawk", "Afro", "Dağınık kıvırcık"],
+  beards: ["Tıraşlı", "Kirli sakal", "Bıyık", "Keçi sakalı", "Gür sakal"],
+  outfits: ["Tulum", "İş ceketi", "Taktik yelek", "Kapüşonlu"],
+  masks: ["Yok", "Cerrahi maske", "Bandana", "Solunum maskesi"],
+  eyewear: ["Yok", "Yuvarlak gözlük", "Güneş gözlüğü", "Koruyucu gözlük"],
+  gloveNames: ["Çıplak eller", "Siyah eldiven", "Deri eldiven", "Lastik eldiven"],
+  faces: ["Nötr", "Sert", "Geniş ağız", "Yaralı"],
+  cust: {
+    title: "Kişiselleştir", randomize: "Rastgele", done: "Bitti",
+    t_body: "Vücut", t_hair: "Saç", t_outfit: "Kıyafet", t_head: "Baş", t_gear: "Ekipman",
+    g_skin: "Ten rengi", g_eyes: "Göz rengi", g_face: "Yüz", g_hair: "Saç stili", g_hcol: "Saç rengi", g_beard: "Sakal",
+    g_outfit: "Stil", g_suit: "Ana renk", g_pants: "Pantolon", g_boots: "Bot", g_gloves: "Eldiven", g_patch: "Kol bandı",
+    g_helmet: "Başlık", g_mask: "Maske", g_glasses: "Gözlük", g_visor: "Cam rengi", g_pack: "Sırt çantası",
+  },
   story: {
     title: "WRONG ROBOTS", tagline: "Kronos Robotik fabrikası. Gece vardiyası. Işıklar sönük.",
     intro: [
